@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#16130f" />
+  <title>蟻巢紀元 3x｜大黑巨山蟻</title>
+  <style>
+    :root {
+      --bg: #16130f;
+      --panel: #231e18;
+      --panel-2: #1a1611;
+      --border: #3d3328;
+      --text: #efe5d8;
+      --muted: #a69580;
+      --accent: #d9822b;
+      --green: #6ea854;
+      --blue: #528bbf;
+      --danger: #c95649;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg); color: var(--text); touch-action: manipulation;
+    }
+    .app {
+      display: flex; flex-direction: column; height: 100dvh;
+      max-width: 520px; margin: 0 auto; background: var(--bg);
+    }
+    header {
+      padding: calc(10px + var(--safe-top)) 14px 8px;
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;
+    }
+    .brand h1 { font-size: 1.02rem; color: var(--accent); line-height: 1.2; }
+    .brand .clock { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .speed-badge {
+      background: #2f2820; border: 1px solid var(--accent); color: var(--accent);
+      font-size: 0.76rem; font-weight: bold; padding: 6px 10px; border-radius: 99px; cursor: pointer;
+    }
+    .viewport { padding: 10px 12px 6px; flex-shrink: 0; }
+    .canvas-wrap {
+      position: relative; border-radius: 12px; overflow: hidden;
+      border: 1px solid var(--border); background: #1e1812;
+    }
+    canvas { display: block; width: 100%; height: 170px; }
+    .nest-pill {
+      position: absolute; top: 8px; right: 8px;
+      background: rgba(22, 19, 15, 0.85); border: 1px solid var(--border);
+      font-size: 0.68rem; padding: 3px 8px; border-radius: 99px; color: #f0d7b8;
+    }
+    .species-pill {
+      position: absolute; top: 8px; left: 8px;
+      background: rgba(22, 19, 15, 0.85); border: 1px solid var(--accent);
+      font-size: 0.68rem; padding: 3px 8px; border-radius: 99px; color: var(--accent);
+    }
+    .alert-banner {
+      display: none; background: #4a1e1a; border: 1px solid var(--danger);
+      border-radius: 10px; padding: 10px; margin-top: 8px;
+      justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .alert-banner.show { display: flex; }
+    .alert-banner .txt { font-size: 0.78rem; color: #ffd6d2; line-height: 1.3; }
+    .alert-banner button {
+      background: var(--danger); color: #fff; border: none; border-radius: 8px;
+      padding: 8px 12px; font-size: 0.8rem; font-weight: bold; white-space: nowrap; cursor: pointer;
+    }
+    .mini-stats {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px;
+    }
+    .m-stat {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 2px; text-align: center;
+    }
+    .m-stat .lbl { font-size: 0.62rem; color: var(--muted); }
+    .m-stat .val { font-size: 0.88rem; font-weight: bold; margin-top: 1px; }
+    main { flex: 1; overflow-y: auto; padding: 6px 12px 14px; -webkit-overflow-scrolling: touch; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; margin-bottom: 10px;
+    }
+    .card h2 { font-size: 0.9rem; color: #f0d7b8; margin-bottom: 8px; display: flex; justify-content: space-between; }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button.action-btn {
+      min-height: 48px; background: #2f2820; color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+      font-size: 0.84rem; font-weight: 600; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    }
+    button.action-btn span.sub { font-size: 0.68rem; color: var(--muted); font-weight: normal; }
+    button.action-btn:active { transform: scale(0.97); background: #3f352a; border-color: var(--accent); }
+    button.action-btn.full { grid-column: span 2; background: #36281c; border-color: var(--accent); }
+    button.action-btn:disabled { opacity: 0.45; }
+    button.danger { border-color: var(--danger); color: #f2aba4; }
+    .bar-wrap { margin: 8px 0; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--muted); margin-bottom: 3px; }
+    .bar { width: 100%; height: 9px; background: #14110d; border-radius: 99px; overflow: hidden; border: 1px solid #2e261d; }
+    .bar-fill { height: 100%; transition: width 0.2s linear; }
+    .log {
+      font-size: 0.78rem; color: var(--muted); background: #16120e;
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px; max-height: 250px; overflow-y: auto;
+    }
+    .log div { padding: 5px 0; border-bottom: 1px dashed #29221a; }
+    .log div:last-child { border-bottom: none; }
+    .speed-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .speed-opt {
+      min-height: 44px; background: #2f2820; border: 1px solid var(--border);
+      color: var(--text); border-radius: 8px; font-size: 0.8rem; font-weight: bold;
+    }
+    .speed-opt.active { background: var(--accent); color: #16130f; border-color: var(--accent); }
+    .species-card {
+      background: #1a1611; border: 1px solid var(--accent); border-radius: 10px; padding: 10px;
+      font-size: 0.78rem; color: var(--muted); line-height: 1.45;
+    }
+    .species-card strong { color: var(--text); font-size: 0.88rem; }
+    nav {
+      flex-shrink: 0; display: grid; grid-template-columns: repeat(3, 1fr);
+      background: var(--panel); border-top: 1px solid var(--border); padding-bottom: var(--safe-bottom);
+    }
+    nav button {
+      background: transparent; border: none; color: var(--muted); padding: 10px 4px;
+      font-size: 0.74rem; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+    }
+    nav button .ico { font-size: 1.15rem; line-height: 1; }
+    nav button.active { color: var(--accent); font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>🐜 蟻巢紀元</h1>
+        <div class="clock" id="clockDisplay">生態第 0 天 00:00:00</div>
+      </div>
+      <button class="speed-badge" id="speedBadge" onclick="switchTab('settings')">3x 速</button>
+    </header>
+
+    <section class="viewport">
+      <div class="canvas-wrap">
+        <canvas id="nestCanvas" width="480" height="170"></canvas>
+        <div class="species-pill" id="speciesTag">大黑巨山蟻</div>
+        <div class="nest-pill" id="nestLevelTag">蟻巢 Lv.1</div>
+      </div>
+
+      <div class="alert-banner" id="raidBanner">
+        <div class="txt" id="raidText">⚠️ 外部威脅接近巢口！</div>
+        <button onclick="defendRaid()">🛡️ 迎擊</button>
+      </div>
+
+      <div class="mini-stats">
+        <div class="m-stat"><div class="lbl">🥚卵/🐛幼</div><div class="val" id="broodVal">2/0</div></div>
+        <div class="m-stat"><div class="lbl">繭/工蟻</div><div class="val" id="workerVal">0/2</div></div>
+        <div class="m-stat"><div class="lbl">⚔️兵蟻</div><div class="val" id="soldierVal">0</div></div>
+        <div class="m-stat"><div class="lbl">🍯食/💧濕</div><div class="val" id="resVal">25/70%</div></div>
+      </div>
+    </section>
+
+    <main>
+      <div id="tab-care" class="tab-pane active">
+        <div class="card">
+          <h2><span>照護與防禦</span><span id="statusHint" style="font-size:0.74rem;color:var(--green);">環境適宜</span></h2>
+          <div class="bar-wrap" style="margin-top:0;">
+            <div class="bar-head"><span>濕度（大黑巨山蟻適宜 45%～80%）</span><span id="humText">70%</span></div>
+            <div class="bar"><div class="bar-fill" id="humBar" style="width:70%; background: var(--blue);"></div></div>
+          </div>
+          <div class="btn-grid">
+            <button class="action-btn" onclick="feed(15)">
+              🍯 滴糖水<span class="sub">+15 食物</span>
+            </button>
+            <button class="action-btn" onclick="feed(35)">
+              🦗 麵包蟲<span class="sub">+35 食物</span>
+            </button>
+            <button class="action-btn" onclick="mist()">
+              💧 噴霧補濕<span class="sub">濕度 +20%</span>
+            </button>
+            <button class="action-btn" id="soldierBtn" onclick="trainSoldier()">
+              ⚔️ 培育兵蟻<span class="sub" id="soldierSub">需 3 工蟻+25 食</span>
+            </button>
+            <button class="action-btn full" id="upgradeBtn" onclick="upgradeNest()">
+              ⛏️ 擴建巢室<span class="sub" id="upgradeSub">需 10 工蟻 + 40 食物</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><span>大黑巨山蟻演化進度（3x 換算）</span></h2>
+          <div class="bar-wrap">
+            <div class="bar-head"><span>蟻后產卵（遊戲內 10 小時｜真實 30 小時）</span><span id="layPct">0%</span></div>
+            <div class="bar"><div class="bar-fill" id="layBar" style="width:0%; background: var(--accent);"></div></div>
+          </div>
+          <div class="bar-wrap">
+            <div class="bar-head"><span>卵 → 幼蟲（4.5 天｜真實約 13.5 天）</span><span id="eggPct">0%</span></div>
+            <div class="bar"><div class="bar-fill" id="eggBar" style="width:0%; background: #d4b96a;"></div></div>
+          </div>
+          <div class="bar-wrap">
+            <div class="bar-head"><span>幼蟲 → 蛹（5.5 天｜真實約 16.5 天）</span><span id="larvaPct">0%</span></div>
+            <div class="bar"><div class="bar-fill" id="larvaBar" style="width:0%; background: #8bb86c;"></div></div>
+          </div>
+          <div class="bar-wrap">
+            <div class="bar-head"><span>蛹 → 工蟻（5.5 天｜真實約 16.5 天）</span><span id="pupaPct">0%</span></div>
+            <div class="bar"><div class="bar-fill" id="pupaBar" style="width:0%; background: #c490d1;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-log" class="tab-pane">
+        <div class="card">
+          <h2><span>生態觀察日誌</span></h2>
+          <div class="log" id="logBox"></div>
+        </div>
+      </div>
+
+      <div id="tab-settings" class="tab-pane">
+        <div class="card">
+          <h2><span>物種選擇（目前已開放 1 種）</span></h2>
+          <div class="species-card">
+            <strong>大黑巨山蟻（Camponotus japonicus）</strong> ✓ 已選用<br>
+            特性：體型碩大、較耐乾燥（45%～80%），初期產卵偏慢，但兵蟻戰力極強（戰力值 4／隻，工蟻為 1／隻）。
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><span>音效與震動</span></h2>
+          <div class="btn-grid">
+            <button class="action-btn" id="sfxBtn" onclick="toggleSfx()">🔊 音效：開啟<span class="sub">點擊合成音</span></button>
+            <button class="action-btn" id="vibBtn" onclick="toggleVib()">📳 震動：開啟<span class="sub">Android 支援</span></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><span>時間倍率（預設真實 3 倍速）</span></h2>
+          <div class="speed-row">
+            <button class="speed-opt active" data-speed="3" onclick="setSpeed(3)">3x<br><small>真實3倍</small></button>
+            <button class="speed-opt" data-speed="600" onclick="setSpeed(600)">600x<br><small>測試</small></button>
+            <button class="speed-opt" data-speed="7200" onclick="setSpeed(7200)">7200x<br><small>快轉</small></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><span>測試與存檔</span></h2>
+          <div class="btn-grid">
+            <button class="action-btn" onclick="triggerRaid(true)">⚠️ 測試入侵事件<span class="sub">立即觸發</span></button>
+            <button class="action-btn danger" onclick="resetGame()">🗑 重置蟻巢<span class="sub">清除存檔</span></button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <nav>
+      <button class="active" data-tab="care" onclick="switchTab('care')"><span class="ico">🍯</span><span>飼養</span></button>
+      <button data-tab="log" onclick="switchTab('log')"><span class="ico">📜</span><span>日誌</span></button>
+      <button data-tab="settings" onclick="switchTab('settings')"><span class="ico">⚙️</span><span>設定</span></button>
+    </nav>
+  </div>
+
+<script>
+const SAVE_KEY = 'ant_idle_3x_mobile_v2';
+const REAL_DAY = 86400;
+
+// 物種設定表（後續擴充切葉蟻、蜜罐蟻直接新增欄位即可）
+const SPECIES = {
+  camponotus_japonicus: {
+    name: '大黑巨山蟻',
+    layInterval: 30 * 3600,        // 真實 30 小時 -> 3x 為 10 小時
+    eggToLarva: 13.5 * REAL_DAY,   // 真實 13.5 天 -> 3x 為 4.5 天
+    larvaToPupa: 16.5 * REAL_DAY,  // 真實 16.5 天 -> 3x 為 5.5 天
+    pupaToWorker: 16.5 * REAL_DAY, // 真實 16.5 天 -> 3x 為 5.5 天
+    minHum: 45,
+    maxHum: 80,
+    workerColor: '#efe5d8',
+    soldierColor: '#e88b5a',
+    soldierPower: 4
+  }
+};
+
+const RAID_TYPES = [
+  { name: '流浪大頭蟻斥候', power: 5, foodLoss: 12 },
+  { name: '濕氣入侵的蟎蟲群', power: 9, foodLoss: 20 },
+  { name: '掠食性步行蟲', power: 14, foodLoss: 30 }
+];
+
+let state = {
+  speciesKey: 'camponotus_japonicus',
+  simSeconds: 0,
+  queens: 1,
+  eggs: 2,
+  larvae: 0,
+  pupae: 0,
+  workers: 2,
+  soldiers: 0,
+  food: 25,
+  humidity: 70,
+  nestLevel: 1,
+  layProg: 0,
+  eggProg: 0,
+  larvaProg: 0,
+  pupaProg: 0,
+  speed: 3,
+  sfx: true,
+  vib: true,
+  raidCooldown: 180, // 真實秒數倒數
+  activeRaid: null,
+  lastRealTime: Date.now()
+};
+
+// Web Audio 輕量合成音效（免外掛音檔）
+let audioCtx = null;
+function playTone(freq, duration = 0.08, type = 'sine', vol = 0.08) {
+  if (!state.sfx) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + duration);
+  } catch (e) {}
+}
+
+function feedback(type = 'tap') {
+  if (type === 'tap') { playTone(520, 0.06, 'sine'); if (state.vib && navigator.vibrate) navigator.vibrate(15); }
+  if (type === 'water') { playTone(680, 0.09, 'triangle'); if (state.vib && navigator.vibrate) navigator.vibrate([12, 20, 12]); }
+  if (type === 'alert') { playTone(220, 0.2, 'sawtooth', 0.06); if (state.vib && navigator.vibrate) navigator.vibrate([80, 40, 80]); }
+  if (type === 'win') { playTone(660, 0.08); setTimeout(() => playTone(880, 0.14), 90); if (state.vib && navigator.vibrate) navigator.vibrate(35); }
+}
+
+function sp() { return SPECIES[state.speciesKey] || SPECIES.camponotus_japonicus; }
+
+function switchTab(name) {
+  feedback('tap');
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+}
+
+function log(msg) {
+  const box = document.getElementById('logBox');
+  const day = Math.floor(state.simSeconds / REAL_DAY);
+  const div = document.createElement('div');
+  div.textContent = `[第 ${day} 天] ${msg}`;
+  box.prepend(div);
+  if (box.children.length > 50) box.removeChild(box.lastChild);
+}
+
+function toggleSfx() {
+  state.sfx = !state.sfx;
+  document.getElementById('sfxBtn').innerHTML = `${state.sfx ? '🔊 音效：開啟' : '🔇 音效：關閉'}<span class="sub">點擊合成音</span>`;
+  if (state.sfx) feedback('tap');
+}
+
+function toggleVib() {
+  state.vib = !state.vib;
+  document.getElementById('vibBtn').innerHTML = `${state.vib ? '📳 震動：開啟' : '📴 震動：關閉'}<span class="sub">Android 支援</span>`;
+  if (state.vib) feedback('tap');
+}
+
+function setSpeed(mult) {
+  feedback('tap');
+  state.speed = mult;
+  document.querySelectorAll('.speed-opt').forEach(b => b.classList.toggle('active', Number(b.dataset.speed) === mult));
+  document.getElementById('speedBadge').textContent = `${mult}x 速`;
+  log(`切換倍率為 ${mult}x。`);
+}
+
+function feed(amount) {
+  feedback('tap');
+  state.food += amount;
+  log(`補充食物 +${amount}。`);
+  updateUI();
+}
+
+function mist() {
+  feedback('water');
+  state.humidity = Math.min(100, state.humidity + 20);
+  log(`噴霧補濕，目前 ${Math.round(state.humidity)}%。`);
+  updateUI();
+}
+
+function trainSoldier() {
+  if (state.workers < 3 || state.food < 25) return;
+  feedback('win');
+  state.workers -= 1; // 由 1 隻工蟻強化育成大頭兵蟻
+  state.food -= 25;
+  state.soldiers += 1;
+  log('⚔️ 1 隻大型大黑巨山蟻兵蟻培育完成！');
+  updateUI();
+}
+
+function upgradeNest() {
+  const reqWorkers = state.nestLevel * 10;
+  const reqFood = state.nestLevel * 40;
+  if (state.workers + state.soldiers >= reqWorkers && state.food >= reqFood) {
+    feedback('win');
+    state.food -= reqFood;
+    state.nestLevel += 1;
+    log(`⛏️ 擴建完成！巢穴升級至 Lv.${state.nestLevel}。`);
+    updateUI();
+    saveGame(false);
+  }
+}
+
+function triggerRaid(force = false) {
+  if (state.activeRaid) return;
+  if (!force && (state.workers + state.soldiers) < 6) return;
+  const tpl = RAID_TYPES[Math.floor(Math.random() * RAID_TYPES.length)];
+  const scale = 1 + (state.nestLevel - 1) * 0.4;
+  state.activeRaid = { name: tpl.name, power: Math.round(tpl.power * scale), foodLoss: tpl.foodLoss };
+  feedback('alert');
+  log(`⚠️ 入侵警報！【${state.activeRaid.name}】接近巢口（威脅值 ${state.activeRaid.power}）。`);
+  updateUI();
+}
+
+function defendRaid() {
+  if (!state.activeRaid) return;
+  const r = state.activeRaid;
+  const defense = state.workers * 1 + state.soldiers * sp().soldierPower;
+  if (defense >= r.power) {
+    const reward = Math.round(r.foodLoss * 0.8);
+    state.food += reward;
+    feedback('win');
+    log(`🛡️ 成功擊退【${r.name}】！回收獵物食物 +${reward}。`);
+  } else {
+    const lostFood = Math.min(Math.floor(state.food), r.foodLoss);
+    state.food -= lostFood;
+    if (state.workers > 1) state.workers -= 1;
+    feedback('alert');
+    log(`💥 防禦失守！被【${r.name}】掠奪 ${lostFood} 食物，損失 1 隻工蟻。`);
+  }
+  state.activeRaid = null;
+  state.raidCooldown = 180 + Math.floor(Math.random() * 120);
+  updateUI();
+}
+
+function advanceTime(realDeltaSec) {
+  const s = sp();
+  const simDelta = realDeltaSec * state.speed;
+  state.simSeconds += simDelta;
+  state.humidity = Math.max(20, state.humidity - (simDelta / REAL_DAY) * 4.5);
+  const humFactor = (state.humidity >= s.minHum && state.humidity <= s.maxHum) ? 1.0 : 0.4;
+
+  const gather = state.workers * 1.2 * (simDelta / REAL_DAY);
+  const eat = (state.queens * 1.0 + state.larvae * 0.5 + state.workers * 0.25 + state.soldiers * 0.45) * (simDelta / REAL_DAY);
+  state.food = Math.max(0, state.food + gather - eat);
+  const hasFood = state.food > 0.1;
+
+  if (hasFood) {
+    state.layProg += simDelta * (1 + (state.nestLevel - 1) * 0.25);
+    while (state.layProg >= s.layInterval) {
+      state.layProg -= s.layInterval;
+      state.eggs += 1;
+      if (state.speed <= 600) log('蟻后產下一顆卵。');
+    }
+  }
+  if (state.eggs > 0) {
+    state.eggProg += simDelta * humFactor;
+    while (state.eggProg >= s.eggToLarva && state.eggs > 0) {
+      state.eggProg -= s.eggToLarva;
+      state.eggs -= 1; state.larvae += 1;
+      log('卵孵化成幼蟲！');
+    }
+  } else { state.eggProg = 0; }
+
+  if (state.larvae > 0 && hasFood) {
+    state.larvaProg += simDelta * humFactor;
+    while (state.larvaProg >= s.larvaToPupa && state.larvae > 0) {
+      state.larvaProg -= s.larvaToPupa;
+      state.larvae -= 1; state.pupae += 1;
+      log('幼蟲結繭化蛹！');
+    }
+  } else if (state.larvae === 0) { state.larvaProg = 0; }
+
+  if (state.pupae > 0) {
+    state.pupaProg += simDelta * humFactor;
+    while (state.pupaProg >= s.pupaToWorker && state.pupae > 0) {
+      state.pupaProg -= s.pupaToWorker;
+      state.pupae -= 1; state.workers += 1;
+      log('🎉 新工蟻羽化加入！');
+    }
+  } else { state.pupaProg = 0; }
+
+  // 入侵倒數（僅在前景即時經過時觸發）
+  if (realDeltaSec <= 5 && !state.activeRaid && (state.workers + state.soldiers) >= 6) {
+    state.raidCooldown -= realDeltaSec;
+    if (state.raidCooldown <= 0) triggerRaid(false);
+  }
+}
+
+function formatTime(sec) {
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor((sec % 86400) / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = Math.floor(sec % 60);
+  return `生態第 ${d} 天 ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function updateUI() {
+  const s = sp();
+  document.getElementById('clockDisplay').textContent = formatTime(state.simSeconds);
+  document.getElementById('speciesTag').textContent = s.name;
+  document.getElementById('nestLevelTag').textContent = `蟻巢 Lv.${state.nestLevel}`;
+  document.getElementById('broodVal').textContent = `${state.eggs}/${state.larvae}`;
+  document.getElementById('workerVal').textContent = `${state.pupae}/${state.workers}`;
+  document.getElementById('soldierVal').textContent = state.soldiers;
+  document.getElementById('resVal').textContent = `${Math.floor(state.food)}/${Math.round(state.humidity)}%`;
+  document.getElementById('humText').textContent = `${Math.round(state.humidity)}%`;
+  document.getElementById('humBar').style.width = `${state.humidity}%`;
+
+  const banner = document.getElementById('raidBanner');
+  if (state.activeRaid) {
+    banner.classList.add('show');
+    const def = state.workers + state.soldiers * s.soldierPower;
+    document.getElementById('raidText').textContent = `⚠️ ${state.activeRaid.name}（威脅 ${state.activeRaid.power} vs 我方 ${def}）`;
+  } else { banner.classList.remove('show'); }
+
+  const hint = document.getElementById('statusHint');
+  if (state.humidity < s.minHum) { hint.textContent = '太乾燥，孵化減緩'; hint.style.color = '#e6a835'; }
+  else if (state.food < 1) { hint.textContent = '缺乏食物！'; hint.style.color = '#e56f63'; }
+  else { hint.textContent = '環境適宜'; hint.style.color = '#6ea854'; }
+
+  const setBar = (id, pctId, val, max) => {
+    const p = Math.min(100, Math.round((val / max) * 100));
+    document.getElementById(id).style.width = p + '%';
+    document.getElementById(pctId).textContent = p + '%';
+  };
+  setBar('layBar', 'layPct', state.layProg, s.layInterval);
+  setBar('eggBar', 'eggPct', state.eggProg, s.eggToLarva);
+  setBar('larvaBar', 'larvaPct', state.larvaProg, s.larvaToPupa);
+  setBar('pupaBar', 'pupaPct', state.pupaProg, s.pupaToWorker);
+
+  document.getElementById('soldierBtn').disabled = !(state.workers >= 3 && state.food >= 25);
+  const reqWorkers = state.nestLevel * 10;
+  const reqFood = state.nestLevel * 40;
+  document.getElementById('upgradeSub').textContent = `需 ${reqWorkers} 總成蟻 + ${reqFood} 食物`;
+  document.getElementById('upgradeBtn').disabled = !((state.workers + state.soldiers) >= reqWorkers && state.food >= reqFood);
+}
+
+const canvas = document.getElementById('nestCanvas');
+const ctx = canvas.getContext('2d');
+let dots = [];
+
+function drawNest() {
+  const s = sp();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#33261b'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#24301f'; ctx.fillRect(0, 0, canvas.width, 22);
+
+  ctx.fillStyle = '#140f0b'; ctx.strokeStyle = '#4a3828'; ctx.lineWidth = 2;
+  const chamber = (x, y, rx, ry) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
+  ctx.beginPath(); ctx.moveTo(240, 22); ctx.lineTo(240, 90); ctx.lineTo(110, 125);
+  ctx.moveTo(240, 90); ctx.lineTo(370, 125); ctx.stroke();
+  chamber(240, 90, 66, 25);
+  chamber(110, 126, 52, 22);
+  chamber(370, 126, 52, 22);
+
+  ctx.fillStyle = '#d9822b';
+  ctx.beginPath(); ctx.ellipse(240, 90, 11, 4.8, 0, 0, Math.PI * 2); ctx.fill();
+
+  const pile = (cx, cy, count, color) => {
+    for (let i = 0; i < Math.min(count, 16); i++) {
+      ctx.fillStyle = color; ctx.beginPath();
+      ctx.arc(cx - 22 + (i % 6) * 8, cy + Math.floor(i / 6) * 5.5, 2.3, 0, Math.PI * 2); ctx.fill();
+    }
+  };
+  pile(110, 123, state.eggs, '#f5e6b3');
+  pile(110, 132, state.larvae, '#9ed17b');
+  pile(110, 139, state.pupae, '#d39ce0');
+  pile(370, 128, Math.floor(state.food / 4), '#e6a835');
+
+  const totalAnts = Math.min(state.workers + state.soldiers, 40);
+  while (dots.length < totalAnts) {
+    dots.push({ x: 240, y: 90, vx: (Math.random() - 0.5) * 1.4, vy: (Math.random() - 0.5) * 0.8 });
+  }
+  dots.forEach((d, idx) => {
+    d.x += d.vx; d.y += d.vy;
+    if (d.x < 70 || d.x > 410) d.vx *= -1;
+    if (d.y < 28 || d.y > 148) d.vy *= -1;
+    const isSoldier = idx < state.soldiers;
+    ctx.fillStyle = isSoldier ? s.soldierColor : s.workerColor;
+    ctx.beginPath(); ctx.arc(d.x, d.y, isSoldier ? 3.2 : 2, 0, Math.PI * 2); ctx.fill();
+  });
+
+  requestAnimationFrame(drawNest);
+}
+
+function saveGame(showLog) {
+  state.lastRealTime = Date.now();
+  localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  if (showLog) log('已儲存至本機。');
+}
+
+function loadGame() {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (!raw) { log('歡迎飼育【大黑巨山蟻】！預設以真實 3 倍速運作。'); return; }
+  try {
+    state = { ...state, ...JSON.parse(raw) };
+    const off = Math.max(0, (Date.now() - state.lastRealTime) / 1000);
+    if (off > 5) { advanceTime(off); log(`補算離線 ${Math.round(off)} 秒進度。`); }
+    setSpeed(state.speed);
+  } catch (e) { log('存檔讀取異常，已重新開始。'); }
+}
+
+function resetGame() {
+  if (!confirm('確定重置蟻巢？')) return;
+  localStorage.removeItem(SAVE_KEY);
+  location.reload();
+}
+
+loadGame();
+updateUI();
+drawNest();
+setInterval(() => { advanceTime(1); updateUI(); }, 1000);
+setInterval(() => saveGame(false), 15000);
+</script>
+</body>
+</html>
