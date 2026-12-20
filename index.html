@@ -153,7 +153,7 @@
   </div>
 
 <script>
-const SAVE_KEY = 'ant_survivor_v2';
+const SAVE_KEY = 'ant_survivor_v4';
 const REAL_DAY = 86400;
 
 const CODEX = [
@@ -185,6 +185,7 @@ const gctx = groundCache.getContext('2d');
 let W = 400, H = 500, dpr = 1;
 
 function buildGround() {
+  dpr = Math.min(1.5, window.devicePixelRatio || 1);
   groundCache.width = Math.max(1, Math.floor(W * dpr));
   groundCache.height = Math.max(1, Math.floor(H * dpr));
   gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -196,15 +197,13 @@ function buildGround() {
   gctx.fillStyle = grad;
   gctx.fillRect(0, 0, W, H);
 
-  // 土壤顆粒與落葉碎屑
-  const count = Math.floor((W * H) / 650);
+  const count = Math.min(240, Math.floor((W * H) / 1100));
   for (let i = 0; i < count; i++) {
-    const x = Math.random() * W, y = Math.random() * H;
-    const r = 0.8 + Math.random() * 2.2;
+    const x = Math.random() * W, y = Math.random() * H, r = 0.9 + Math.random() * 2;
     gctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,220,175,0.055)' : 'rgba(10,7,5,0.28)';
     gctx.beginPath(); gctx.arc(x, y, r, 0, Math.PI * 2); gctx.fill();
   }
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 14; i++) {
     const x = Math.random() * W, y = Math.random() * H, a = Math.random() * Math.PI * 2;
     gctx.save(); gctx.translate(x, y); gctx.rotate(a);
     gctx.fillStyle = 'rgba(92, 64, 34, 0.28)';
@@ -215,7 +214,7 @@ function buildGround() {
 
 function resize() {
   const r = canvas.parentElement.getBoundingClientRect();
-  dpr = Math.min(2, window.devicePixelRatio || 1);
+  dpr = Math.min(1.5, window.devicePixelRatio || 1);
   W = Math.max(300, Math.floor(r.width));
   H = Math.max(300, Math.floor(r.height));
   canvas.width = Math.floor(W * dpr);
@@ -229,13 +228,17 @@ let player = { x: 200, y: 250, hp: 100, maxHp: 100, angle: 0, spd: 155, dmg: 18,
 let pointer = { active: false, x: 200, y: 250 };
 let autoMove = false;
 let enemies = [], orbs = [], slashes = [], pulses = [], floats = [], trails = [];
-let wave = 1, kills = 0, spawnTimer = 0, simSec = 0, paused = false, gameOver = false, lastTs = 0, orbitAngle = 0;
+let wave = 1, kills = 0, spawnTimer = 0, simSec = 0, paused = false, gameOver = false, lastTs = 0, orbitAngle = 0, hudTimer = 0;
 
-let audioCtx = null;
-function beep(freq = 540, dur = 0.05, type = 'sine', vol = 0.05) {
+let audioCtx = null, lastBeep = 0;
+function beep(freq = 540, dur = 0.045, type = 'sine', vol = 0.04) {
   if (!data.sfx) return;
+  const now = performance.now();
+  if (now - lastBeep < 65) return;
+  lastBeep = now;
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
     o.type = type; o.frequency.value = freq; g.gain.value = vol;
     g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
@@ -243,7 +246,7 @@ function beep(freq = 540, dur = 0.05, type = 'sine', vol = 0.05) {
   } catch (e) {}
 }
 
-function save() { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); }
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) {} }
 function unlock(id) { if (!data.unlocked.includes(id)) { data.unlocked.push(id); save(); renderCodex(); } }
 
 function switchTab(t) {
@@ -268,13 +271,18 @@ function resetRun() {
 canvas.addEventListener('pointerdown', e => { pointer.active = true; updatePtr(e); });
 canvas.addEventListener('pointermove', e => { if (pointer.active) updatePtr(e); });
 window.addEventListener('pointerup', () => { pointer.active = false; });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { paused = true; save(); }
+  else { lastTs = performance.now(); paused = (document.querySelector('.pane.active')?.id !== 'pane-game') || gameOver || document.getElementById('upgModal').classList.contains('show'); }
+});
+
 function updatePtr(e) {
   const r = canvas.getBoundingClientRect();
   pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top;
 }
 
 function spawnEnemy() {
-  if (enemies.length >= 42) return;
+  if (enemies.length >= 28) return;
   const side = Math.floor(Math.random() * 4);
   let x = 0, y = 0;
   if (side === 0) { x = Math.random() * W; y = -18; }
@@ -282,9 +290,9 @@ function spawnEnemy() {
   if (side === 2) { x = Math.random() * W; y = H + 18; }
   if (side === 3) { x = -18; y = Math.random() * H; }
   const roll = Math.random();
-  let type = 'mite', hp = 24 + wave * 6, spd = 68 + wave * 3, r = 8, dmg = 7;
-  if (wave >= 2 && roll > 0.65) { type = 'scout'; hp = 18 + wave * 4; spd = 102 + wave * 4; r = 10; dmg = 9; }
-  if (wave >= 3 && roll > 0.88) { type = 'beetle'; hp = 68 + wave * 14; spd = 48 + wave * 2; r = 15; dmg = 16; }
+  let type = 'mite', hp = 24 + wave * 6, spd = 68 + wave * 3, r = 9, dmg = 7;
+  if (wave >= 2 && roll > 0.65) { type = 'scout'; hp = 18 + wave * 4; spd = 102 + wave * 4; r = 11; dmg = 9; }
+  if (wave >= 3 && roll > 0.88) { type = 'beetle'; hp = 68 + wave * 14; spd = 48 + wave * 2; r = 16; dmg = 16; }
   enemies.push({ x, y, type, hp, spd, r, dmg, phase: Math.random() * 8, hit: 0 });
 }
 
@@ -303,21 +311,19 @@ function pickUpgrade(id) {
   if (id === 'heal') { player.maxHp += 15; player.hp = Math.min(player.maxHp, player.hp + 40); unlock('trophallaxis'); }
   if (id === 'speed') { player.spd *= 1.18; player.atkCd *= 0.85; }
   if (player.orbits >= 2) unlock('major');
-  beep(760, 0.1, 'triangle', 0.07);
+  beep(760, 0.08, 'triangle', 0.05);
   document.getElementById('upgModal').classList.remove('show');
   paused = false;
 }
 
-function drawDetailedAnt(x, y, ang, scale, opts) {
-  const { body, hi, jaw, phase = 0, flash = false } = opts;
+function drawDetailedAnt(x, y, ang, scale, body, hi, jaw, phase = 0, flash = false) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(scale, scale);
 
-  // 地面微影
-  ctx.fillStyle = 'rgba(0,0,0,0.34)';
-  ctx.beginPath(); ctx.ellipse(-2, 3, 12, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.beginPath(); ctx.ellipse(-2, 3, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
 
   const legCol = flash ? '#fff' : hi;
-  ctx.strokeStyle = legCol; ctx.lineWidth = 1.45; ctx.lineCap = 'round';
+  ctx.strokeStyle = legCol; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
   for (let side of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
       const base = (i - 1) * 0.72;
@@ -327,74 +333,131 @@ function drawDetailedAnt(x, y, ang, scale, opts) {
       ctx.beginPath();
       ctx.moveTo(ox, side * 1.8);
       ctx.lineTo(ox + Math.cos(a) * 6.5, side * (5.2 + Math.abs(Math.sin(a)) * 2));
-      ctx.lineTo(ox + Math.cos(a) * 11, side * (8.5 + Math.abs(Math.sin(a)) * 2));
+      ctx.lineTo(ox + Math.cos(a) * 10.5, side * (8.2 + Math.abs(Math.sin(a)) * 2));
       ctx.stroke();
     }
   }
 
-  // 觸角
   ctx.beginPath();
-  ctx.moveTo(7.2, -1.6); ctx.quadraticCurveTo(12, -6, 15.5, -4);
-  ctx.moveTo(7.2, 1.6);  ctx.quadraticCurveTo(12, 6, 15.5, 4);
+  ctx.moveTo(7.2, -1.6); ctx.quadraticCurveTo(12, -5.5, 15, -3.8);
+  ctx.moveTo(7.2, 1.6);  ctx.quadraticCurveTo(12, 5.5, 15, 3.8);
   ctx.stroke();
 
-  // 大顎
   if (jaw) {
-    ctx.strokeStyle = flash ? '#fff' : '#f2c14e'; ctx.lineWidth = 2.1;
+    ctx.strokeStyle = flash ? '#fff' : '#f2c14e'; ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(8, -2.2); ctx.quadraticCurveTo(13, -3.5, 14.5, -0.8);
-    ctx.moveTo(8, 2.2);  ctx.quadraticCurveTo(13, 3.5, 14.5, 0.8);
+    ctx.moveTo(8, -2.1); ctx.lineTo(13.5, -0.8);
+    ctx.moveTo(8, 2.1);  ctx.lineTo(13.5, 0.8);
     ctx.stroke();
   }
 
-  // 腹柄節
   ctx.fillStyle = flash ? '#fff' : hi;
   ctx.beginPath(); ctx.ellipse(-4.5, 0, 2.1, 1.6, 0, 0, Math.PI * 2); ctx.fill();
 
-  const segGrad = (cx, cy, rx, ry) => {
-    if (flash) return '#fff';
-    const g = ctx.createRadialGradient(cx + 1, cy - 1.5, 0.8, cx, cy, Math.max(rx, ry));
-    g.addColorStop(0, hi); g.addColorStop(1, body);
-    return g;
-  };
-
-  // 腹部、胸部、頭部
-  ctx.fillStyle = segGrad(-10.5, 0, 6.6, 4.4);
+  ctx.fillStyle = flash ? '#fff' : body;
   ctx.beginPath(); ctx.ellipse(-10.5, 0, 6.6, 4.4, 0, 0, Math.PI * 2); ctx.fill();
-
-  ctx.fillStyle = segGrad(-0.5, 0, 5.0, 2.8);
   ctx.beginPath(); ctx.ellipse(-0.5, 0, 5.0, 2.8, 0, 0, Math.PI * 2); ctx.fill();
-
-  ctx.fillStyle = segGrad(6.4, 0, 4.3, 3.7);
   ctx.beginPath(); ctx.ellipse(6.4, 0, 4.3, 3.7, 0, 0, Math.PI * 2); ctx.fill();
 
-  // 複眼
+  ctx.strokeStyle = flash ? '#fff' : hi; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(-10.5, 0, 5.8, 3.6, 0, 0, Math.PI * 2); ctx.stroke();
+
   ctx.fillStyle = '#f5d292';
   ctx.fillRect(6.2, -2.8, 1.8, 1.2); ctx.fillRect(6.2, 1.6, 1.8, 1.2);
   ctx.restore();
 }
 
 function drawEnemy(e) {
-  ctx.save(); ctx.translate(e.x, e.y);
   const ang = Math.atan2(player.y - e.y, player.x - e.x);
-  ctx.rotate(ang);
+  const flash = e.hit > 0;
+  const wiggle = Math.sin(e.phase) * 0.14;
+
+  ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(ang);
+
   if (e.type === 'beetle') {
-    ctx.fillStyle = e.hit > 0 ? '#fff' : '#4a1b17';
-    ctx.beginPath(); ctx.ellipse(0, 0, e.r * 1.15, e.r * 0.9, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#c95649'; ctx.lineWidth = 1.6; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-e.r, 0); ctx.lineTo(e.r * 0.7, 0); ctx.stroke();
-  } else if (e.type === 'scout') {
-    drawDetailedAnt(0, 0, 0, 0.82, '#5c3318', '#d9822b', true, e.phase, e.hit > 0);
-  } else {
-    ctx.fillStyle = e.hit > 0 ? '#fff' : '#7ea85d';
-    ctx.beginPath(); ctx.arc(0, 0, e.r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(235,255,210,0.45)'; ctx.lineWidth = 1.2;
-    for (let i = 0; i < 6; i++) {
-      const a = e.phase * 0.2 + i * (Math.PI / 3);
-      ctx.beginPath(); ctx.moveTo(Math.cos(a)*e.r*0.7, Math.sin(a)*e.r*0.7);
-      ctx.lineTo(Math.cos(a)*(e.r+3.5), Math.sin(a)*(e.r+3.5)); ctx.stroke();
+    // 掠食性步行蟲：足、觸角、前胸背板與鞘翅中縫
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath(); ctx.ellipse(-1, 3, 16, 10, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = flash ? '#fff' : '#d47c6a';
+    ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    for (let s of [-1, 1]) {
+      for (let i = -1; i <= 1; i++) {
+        const sy = s * (11 + Math.sin(e.phase + i) * 1.4);
+        ctx.beginPath();
+        ctx.moveTo(i * 5, s * 6);
+        ctx.lineTo(i * 9 + 2, sy);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(11, s * 3.5); ctx.quadraticCurveTo(17, s * 8.5, 20, s * 6);
+      ctx.stroke();
     }
+
+    ctx.fillStyle = flash ? '#fff' : '#4a1b17';
+    ctx.beginPath(); ctx.ellipse(-2, 0, 15, 10.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = flash ? '#fff' : '#c95649'; ctx.lineWidth = 1.6; ctx.stroke();
+
+    // 前胸背板與鞘翅中線
+    ctx.fillStyle = flash ? '#fff' : '#6c2a22';
+    ctx.beginPath(); ctx.ellipse(7.5, 0, 6.2, 7.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = flash ? '#fff' : '#e08b78'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(2, 0); ctx.stroke();
+
+    // 大顎
+    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(12, -3); ctx.lineTo(17, -1.2);
+    ctx.moveTo(12, 3);  ctx.lineTo(17, 1.2);
+    ctx.stroke();
+  } else if (e.type === 'scout') {
+    // 流浪大頭蟻斥候：橘褐頭殼、三段體節、外折觸角
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(-1, 2.5, 11, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = flash ? '#fff' : '#e69d45';
+    ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    for (let s of [-1, 1]) {
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 3.5, s * 2.2);
+        ctx.lineTo(i * 6.5, s * (7.5 + Math.sin(e.phase + i) * 1.4));
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(8, s * 2); ctx.quadraticCurveTo(13, s * 7, 16, s * 4.5);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = flash ? '#fff' : '#5e3214';
+    ctx.beginPath(); ctx.ellipse(-9, 0, 5.6, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-1, 0, 4.4, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = flash ? '#fff' : '#c96d24';
+    ctx.beginPath(); ctx.ellipse(6.5, 0, 4.8, 4.1, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffe2a6';
+    ctx.fillRect(7.5, -2.6, 1.6, 1.2); ctx.fillRect(7.5, 1.4, 1.6, 1.2);
+  } else {
+    // 巢穴蟎蟲：棕黃卵圓軀體、6 隻短足與口器
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(0, 2.5, 9, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = flash ? '#fff' : '#c9db9a';
+    ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    for (let s of [-1, 1]) {
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 3, s * 4.5);
+        ctx.lineTo(i * 5.2 + wiggle * 6, s * 9.5);
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = flash ? '#fff' : '#7b9c4c';
+    ctx.beginPath(); ctx.ellipse(0, 0, 8.8, 6.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = flash ? '#fff' : '#b7d486'; ctx.lineWidth = 1.1; ctx.stroke();
+    ctx.fillStyle = flash ? '#fff' : '#d6b666';
+    ctx.beginPath(); ctx.ellipse(8.2, 0, 3.2, 2.4, 0, 0, Math.PI * 2); ctx.fill();
   }
+
   ctx.restore();
 }
 
@@ -408,6 +471,19 @@ function renderCodex() {
       <div class="codex-desc">${ok ? c.desc : '解鎖條件：' + c.cond}</div>
     </div>`;
   }).join('');
+}
+
+function updateHUD() {
+  document.getElementById('ecoClock').textContent = `大黑巨山蟻｜7200x 生態第 ${Math.floor(simSec/REAL_DAY)} 天`;
+  document.getElementById('wavePill').textContent = `波次 ${wave}`;
+  document.getElementById('killPill').textContent = `擊殺 ${kills}`;
+  document.getElementById('hpFill').style.width = `${(player.hp/player.maxHp)*100}%`;
+  document.getElementById('hpText').textContent = Math.ceil(player.hp);
+  document.getElementById('xpFill').style.width = `${Math.min(100, (player.xp/player.nextXp)*100)}%`;
+  document.getElementById('bestWave').textContent = data.bestWave;
+  document.getElementById('totalKills').textContent = data.totalKills;
+  document.getElementById('orbitCount').textContent = player.orbits;
+  document.getElementById('dmgVal').textContent = Math.round(player.dmg);
 }
 
 function update(dt) {
@@ -433,11 +509,11 @@ function update(dt) {
     player.y = Math.max(20, Math.min(H - 20, player.y + (vy / n) * player.spd * dt));
     player.angle = Math.atan2(vy, vx);
     player.leg += dt * 18;
-    if (Math.random() < 0.45) trails.push({ x: player.x, y: player.y, l: 0.45 });
+    if (trails.length < 36 && Math.random() < 0.4) trails.push({ x: player.x, y: player.y, l: 0.4 });
   }
 
   spawnTimer -= dt;
-  if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = Math.max(0.28, 1.05 - wave * 0.06); }
+  if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = Math.max(0.32, 1.1 - wave * 0.06); }
 
   player.atkCd -= dt;
   if (player.atkCd <= 0 && enemies.length) {
@@ -449,9 +525,9 @@ function update(dt) {
     slashes.push({ x: player.x, y: player.y, ang, life: 0.2 });
     beep(420, 0.04, 'square', 0.03);
     enemies.forEach(e => {
-      if (Math.hypot(e.x - player.x, e.y - player.y) < 70) {
+      if (Math.hypot(e.x - player.x, e.y - player.y) < 72) {
         e.hp -= player.dmg; e.hit = 0.12;
-        floats.push({ x: e.x, y: e.y, t: `-${Math.round(player.dmg)}`, c: '#ffd996', l: 0.6 });
+        if (floats.length < 24) floats.push({ x: e.x, y: e.y, t: `-${Math.round(player.dmg)}`, c: '#ffd996', l: 0.55 });
       }
     });
   }
@@ -482,16 +558,16 @@ function update(dt) {
     orbitPts.forEach(o => { if (Math.hypot(e.x - o.x, e.y - o.y) < e.r + 10) e.hp -= player.dmg * 0.7 * dt * 5; });
     if (d < e.r + 14) {
       player.hp -= e.dmg * dt * 1.6; player.hurt = 0.12;
-      if (player.hp <= 0) { player.hp = 0; gameOver = true; paused = true; save(); }
+      if (player.hp <= 0) { player.hp = 0; gameOver = true; paused = true; save(); updateHUD(); }
     }
     if (e.hp <= 0) {
       kills++; data.totalKills++; data.killByType[e.type] = (data.killByType[e.type] || 0) + 1;
       if (data.killByType.scout >= 5) unlock('scout');
       if (data.killByType.mite >= 10) unlock('mite');
       if (data.killByType.beetle >= 3) unlock('beetle');
-      orbs.push({ x: e.x, y: e.y, v: 4 });
+      if (orbs.length < 40) orbs.push({ x: e.x, y: e.y, v: 4 });
       enemies.splice(i, 1);
-      beep(680, 0.04, 'sine', 0.04);
+      beep(680, 0.04, 'sine', 0.035);
     }
   }
 
@@ -513,23 +589,14 @@ function update(dt) {
   floats.forEach(f => { f.y -= 28*dt; f.l -= dt; }); floats = floats.filter(f => f.l > 0);
 
   if (wave > data.bestWave) data.bestWave = wave;
-  document.getElementById('ecoClock').textContent = `大黑巨山蟻｜7200x 生態第 ${Math.floor(simSec/REAL_DAY)} 天`;
-  document.getElementById('wavePill').textContent = `波次 ${wave}`;
-  document.getElementById('killPill').textContent = `擊殺 ${kills}`;
-  document.getElementById('hpFill').style.width = `${(player.hp/player.maxHp)*100}%`;
-  document.getElementById('hpText').textContent = Math.ceil(player.hp);
-  document.getElementById('xpFill').style.width = `${Math.min(100, (player.xp/player.nextXp)*100)}%`;
-  document.getElementById('bestWave').textContent = data.bestWave;
-  document.getElementById('totalKills').textContent = data.totalKills;
-  document.getElementById('orbitCount').textContent = player.orbits;
-  document.getElementById('dmgVal').textContent = Math.round(player.dmg);
+  hudTimer += dt;
+  if (hudTimer >= 0.15) { hudTimer = 0; updateHUD(); }
 }
 
 function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.drawImage(groundCache, 0, 0, W, H);
 
-  // 費洛蒙軌跡
   trails.forEach(t => {
     ctx.fillStyle = `rgba(217, 130, 43, ${t.l * 0.35})`;
     ctx.beginPath(); ctx.arc(t.x, t.y, 3, 0, Math.PI * 2); ctx.fill();
@@ -541,24 +608,22 @@ function draw() {
   });
 
   orbs.forEach(o => {
-    const g = ctx.createRadialGradient(o.x, o.y, 1, o.x, o.y, 8);
-    g.addColorStop(0, '#fff2b2'); g.addColorStop(0.5, '#f2c14e'); g.addColorStop(1, 'rgba(242,193,78,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(o.x, o.y, 8, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(242,193,78,0.28)';
+    ctx.beginPath(); ctx.arc(o.x, o.y, 7.5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffe599';
+    ctx.beginPath(); ctx.arc(o.x, o.y, 3.8, 0, Math.PI*2); ctx.fill();
   });
 
   enemies.forEach(drawEnemy);
 
   for (let i = 0; i < player.orbits; i++) {
     const a = orbitAngle + (i * Math.PI * 2) / player.orbits;
-    drawDetailedAnt(player.x + Math.cos(a)*46, player.y + Math.sin(a)*46, a + Math.PI/2, 0.88, { body: '#3b1912', hi: '#d9735b', jaw: true, phase: orbitAngle * 5 });
+    drawDetailedAnt(player.x + Math.cos(a)*46, player.y + Math.sin(a)*46, a + Math.PI/2, 0.88, '#3b1912', '#d9735b', true, orbitAngle * 5);
   }
-  drawDetailedAnt(player.x, player.y, player.angle, 1.38, { body: '#241812', hi: '#8c6443', jaw: true, phase: player.leg, flash: player.hurt > 0 });
+  drawDetailedAnt(player.x, player.y, player.angle, 1.38, '#241812', '#8c6443', true, player.leg, player.hurt > 0);
 
   slashes.forEach(s => {
-    const grad = ctx.createLinearGradient(s.x, s.y, s.x + Math.cos(s.ang)*54, s.y + Math.sin(s.ang)*54);
-    grad.addColorStop(0, 'rgba(255,217,150,0)');
-    grad.addColorStop(1, `rgba(255,225,160,${s.life*4})`);
-    ctx.strokeStyle = grad; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    ctx.strokeStyle = `rgba(255,225,160,${Math.min(1, s.life*4.5)})`; ctx.lineWidth = 6; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(s.x, s.y, 46, s.ang - 0.72, s.ang + 0.72); ctx.stroke();
   });
 
@@ -579,13 +644,18 @@ function draw() {
 }
 
 function loop(ts) {
-  const dt = Math.min(0.05, (ts - (lastTs || ts)) / 1000);
-  lastTs = ts;
-  update(dt);
-  draw();
+  try {
+    const dt = Math.min(0.05, Math.max(0, (ts - (lastTs || ts)) / 1000));
+    lastTs = ts;
+    update(dt);
+    draw();
+  } catch (e) {
+    paused = true;
+  }
   requestAnimationFrame(loop);
 }
 renderCodex();
+updateHUD();
 requestAnimationFrame(loop);
 </script>
 </body>
