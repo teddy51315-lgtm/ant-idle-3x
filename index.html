@@ -43,22 +43,22 @@
     }
     .hp-mini { width: 76px; height: 7px; background: #2c1614; border-radius: 99px; overflow: hidden; }
     .hp-fill { height: 100%; background: linear-gradient(90deg, #b83b2e, #e86a58); width: 100%; }
-    .mode-btn {
-      pointer-events: auto; background: rgba(33,27,21,0.92); border: 1px solid var(--accent);
-      color: var(--accent); border-radius: 99px; padding: 5px 10px; font-size: 0.72rem; font-weight: 700; cursor: pointer;
+    .stage-badge {
+      background: rgba(33,27,21,0.92); border: 1px solid var(--accent);
+      color: #ffd996; border-radius: 99px; padding: 5px 10px; font-size: 0.72rem; font-weight: 700;
     }
     .upgrade-modal {
-      display: none; position: absolute; inset: 0; background: rgba(10,8,6,0.86);
-      z-index: 20; padding: 18px; flex-direction: column; justify-content: center; gap: 10px;
+      display: none; position: absolute; inset: 0; background: rgba(10,8,6,0.88);
+      z-index: 20; padding: 16px; flex-direction: column; justify-content: center; gap: 9px;
     }
     .upgrade-modal.show { display: flex; }
-    .upgrade-modal h2 { text-align: center; color: #ffd996; font-size: 1.05rem; margin-bottom: 4px; }
+    .upgrade-modal h2 { text-align: center; color: #ffd996; font-size: 1.04rem; margin-bottom: 2px; }
     .upg-card {
       background: var(--panel); border: 1px solid var(--accent); border-radius: 12px;
-      padding: 12px; text-align: left; color: var(--text); cursor: pointer;
+      padding: 11px 12px; text-align: left; color: var(--text); cursor: pointer;
     }
-    .upg-card strong { display: block; font-size: 0.92rem; color: #ffcf7d; margin-bottom: 2px; }
-    .upg-card span { font-size: 0.76rem; color: var(--muted); }
+    .upg-card strong { display: block; font-size: 0.9rem; color: #ffcf7d; margin-bottom: 2px; }
+    .upg-card span { font-size: 0.75rem; color: var(--muted); }
     .scroll-pane { height: 100%; overflow-y: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
     .card h2 { font-size: 0.9rem; color: #f0d7b8; margin-bottom: 8px; display: flex; justify-content: space-between; }
@@ -109,7 +109,7 @@
             <div class="hp-mini"><div class="hp-fill" id="hpFill"></div></div>
             <span id="hpText">100</span>
           </div>
-          <button class="mode-btn" id="autoBtn" onclick="toggleAuto()">自動走位：關</button>
+          <div class="stage-badge" id="stageBadge">巨山蟻 Lv.1</div>
         </div>
         <canvas id="gameCanvas"></canvas>
 
@@ -138,7 +138,7 @@
               <div class="stat-box">兵蟻護衛：<strong id="orbitCount">1</strong></div>
               <div class="stat-box">大顎傷害：<strong id="dmgVal">18</strong></div>
             </div>
-            <button class="btn" id="sfxToggle" onclick="toggleSfx()">🔊 音效：開啟</button>
+            <button class="btn" id="sfxToggle" onclick="toggleSfx()">🔊 咬合音效：開啟</button>
             <button class="btn danger" onclick="resetRun()">🔄 重新開始本局（保留圖鑑）</button>
           </div>
         </div>
@@ -153,7 +153,7 @@
   </div>
 
 <script>
-const SAVE_KEY = 'ant_survivor_v4';
+const SAVE_KEY = 'ant_survivor_v5';
 const REAL_DAY = 86400;
 
 const CODEX = [
@@ -168,11 +168,15 @@ const CODEX = [
 ];
 
 const UPGRADES = [
-  { id: 'jaw', title: '⚔️ 強化巨顎咬合', desc: '大顎揮擊傷害 +35%' },
+  { id: 'jaw', title: '⚔️ 強化巨顎咬合', desc: '大顎傷害 +35%、本體顎部更粗壯' },
+  { id: 'cleave', title: '🪓 裂顎橫掃', desc: '揮擊角度與範圍擴大，可同時咬到更多敵人' },
+  { id: 'acid', title: '🧪 甲酸噴射', desc: '額外向最近敵人噴出酸液彈幕' },
   { id: 'orbit', title: '🛡️ 增援兵蟻護衛', desc: '新增 1 隻環繞兵蟻（上限 5）' },
+  { id: 'armor', title: '🪨 幾丁質硬化', desc: '受到的傷害降低 18%、背甲光環強化' },
+  { id: 'magnet', title: '🧲 費洛蒙牽引', desc: '拾取經驗珠範圍擴大 +45%' },
   { id: 'pulse', title: '📡 警報費洛蒙脈衝', desc: '每 3.2 秒釋放環形震波清怪' },
   { id: 'heal', title: '🍯 交哺營養補給', desc: '回復 40 HP 並提高最大生命 +15' },
-  { id: 'speed', title: '💨 步足節律加速', desc: '移動速度 +18%、攻擊頻率 +15%' }
+  { id: 'speed', title: '💨 步足節律加速', desc: '移動速度 +18%、咬合冷卻縮短' }
 ];
 
 let data = { bestWave: 1, totalKills: 0, pickupCount: 0, killByType: { scout: 0, mite: 0, beetle: 0 }, unlocked: ['camponotus'], sfx: true };
@@ -191,63 +195,97 @@ function buildGround() {
   gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   const grad = gctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-  grad.addColorStop(0, '#2c2219');
-  grad.addColorStop(0.65, '#1f1812');
-  grad.addColorStop(1, '#120e0b');
-  gctx.fillStyle = grad;
-  gctx.fillRect(0, 0, W, H);
+  grad.addColorStop(0, '#2c2219'); grad.addColorStop(0.65, '#1f1812'); grad.addColorStop(1, '#120e0b');
+  gctx.fillStyle = grad; gctx.fillRect(0, 0, W, H);
 
   const count = Math.min(240, Math.floor((W * H) / 1100));
   for (let i = 0; i < count; i++) {
-    const x = Math.random() * W, y = Math.random() * H, r = 0.9 + Math.random() * 2;
     gctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,220,175,0.055)' : 'rgba(10,7,5,0.28)';
-    gctx.beginPath(); gctx.arc(x, y, r, 0, Math.PI * 2); gctx.fill();
+    gctx.beginPath(); gctx.arc(Math.random() * W, Math.random() * H, 0.9 + Math.random() * 2, 0, Math.PI * 2); gctx.fill();
   }
   for (let i = 0; i < 14; i++) {
-    const x = Math.random() * W, y = Math.random() * H, a = Math.random() * Math.PI * 2;
-    gctx.save(); gctx.translate(x, y); gctx.rotate(a);
+    gctx.save(); gctx.translate(Math.random() * W, Math.random() * H); gctx.rotate(Math.random() * Math.PI * 2);
     gctx.fillStyle = 'rgba(92, 64, 34, 0.28)';
-    gctx.beginPath(); gctx.ellipse(0, 0, 5.5, 2.2, 0, 0, Math.PI * 2); gctx.fill();
-    gctx.restore();
+    gctx.beginPath(); gctx.ellipse(0, 0, 5.5, 2.2, 0, 0, Math.PI * 2); gctx.fill(); gctx.restore();
   }
 }
 
 function resize() {
   const r = canvas.parentElement.getBoundingClientRect();
   dpr = Math.min(1.5, window.devicePixelRatio || 1);
-  W = Math.max(300, Math.floor(r.width));
-  H = Math.max(300, Math.floor(r.height));
-  canvas.width = Math.floor(W * dpr);
-  canvas.height = Math.floor(H * dpr);
+  W = Math.max(300, Math.floor(r.width)); H = Math.max(300, Math.floor(r.height));
+  canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
   buildGround();
 }
 resize();
 window.addEventListener('resize', resize);
 
-let player = { x: 200, y: 250, hp: 100, maxHp: 100, angle: 0, spd: 155, dmg: 18, atkCd: 0, pulseCd: 0, hasPulse: false, orbits: 1, lv: 1, xp: 0, nextXp: 12, leg: 0, hurt: 0 };
-let pointer = { active: false, x: 200, y: 250 };
-let autoMove = false;
-let enemies = [], orbs = [], slashes = [], pulses = [], floats = [], trails = [];
+function makePlayer() {
+  return {
+    x: W/2, y: H/2, hp: 100, maxHp: 100, angle: 0, spd: 155, dmg: 18,
+    atkInterval: 0.62, atkCd: 0, biteAnim: 0,
+    cleaveRange: 72, cleaveArc: 0.72,
+    acidLv: 0, acidCd: 0,
+    armor: 0, magnetR: 88,
+    pulseCd: 0, hasPulse: false, orbits: 1,
+    lv: 1, xp: 0, nextXp: 12, leg: 0, hurt: 0
+  };
+}
+
+let player = makePlayer();
+let pointer = { active: false, x: W/2, y: H/2 };
+let enemies = [], orbs = [], slashes = [], shots = [], pulses = [], floats = [], trails = [];
 let wave = 1, kills = 0, spawnTimer = 0, simSec = 0, paused = false, gameOver = false, lastTs = 0, orbitAngle = 0, hudTimer = 0;
 
-let audioCtx = null, lastBeep = 0;
-function beep(freq = 540, dur = 0.045, type = 'sine', vol = 0.04) {
+// 咬合音效：短噪聲脈衝 + 低頻顎開合感
+let audioCtx = null, noiseBuf = null, lastBite = 0;
+function playBiteSound(heavy = false) {
   if (!data.sfx) return;
   const now = performance.now();
-  if (now - lastBeep < 65) return;
-  lastBeep = now;
+  if (now - lastBite < 90) return;
+  lastBite = now;
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = type; o.frequency.value = freq; g.gain.value = vol;
-    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+    if (!noiseBuf) {
+      noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.08, audioCtx.sampleRate);
+      const ch = noiseBuf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ch.length * 0.35));
+    }
+    const t = audioCtx.currentTime;
+    const ns = audioCtx.createBufferSource();
+    ns.buffer = noiseBuf;
+    const flt = audioCtx.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.frequency.setValueAtTime(heavy ? 1150 : 1650, t);
+    flt.Q.value = 1.6;
+    const ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(heavy ? 0.14 : 0.09, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+    ns.connect(flt); flt.connect(ng); ng.connect(audioCtx.destination);
+    ns.start(t); ns.stop(t + 0.07);
+
+    const osc = audioCtx.createOscillator();
+    const og = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(heavy ? 170 : 230, t);
+    osc.frequency.exponentialRampToValueAtTime(75, t + 0.055);
+    og.gain.setValueAtTime(0.07, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+    osc.connect(og); og.connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + 0.065);
   } catch (e) {}
 }
 
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) {} }
 function unlock(id) { if (!data.unlocked.includes(id)) { data.unlocked.push(id); save(); renderCodex(); } }
+
+function getStageName() {
+  if (player.lv >= 8) return `巢群霸主 Lv.${player.lv}`;
+  if (player.lv >= 5) return `巨顎兵蟻 Lv.${player.lv}`;
+  if (player.lv >= 3) return `硬化巨山蟻 Lv.${player.lv}`;
+  return `巨山蟻 Lv.${player.lv}`;
+}
 
 function switchTab(t) {
   document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
@@ -257,12 +295,11 @@ function switchTab(t) {
   if (t === 'codex') renderCodex();
 }
 
-function toggleAuto() { autoMove = !autoMove; document.getElementById('autoBtn').textContent = `自動走位：${autoMove ? '開' : '關'}`; }
-function toggleSfx() { data.sfx = !data.sfx; document.getElementById('sfxToggle').textContent = `🔊 音效：${data.sfx ? '開啟' : '關閉'}`; save(); }
+function toggleSfx() { data.sfx = !data.sfx; document.getElementById('sfxToggle').textContent = `🔊 咬合音效：${data.sfx ? '開啟' : '關閉'}`; save(); }
 
 function resetRun() {
-  player = { x: W/2, y: H/2, hp: 100, maxHp: 100, angle: 0, spd: 155, dmg: 18, atkCd: 0, pulseCd: 0, hasPulse: false, orbits: 1, lv: 1, xp: 0, nextXp: 12, leg: 0, hurt: 0 };
-  enemies = []; orbs = []; slashes = []; pulses = []; floats = []; trails = [];
+  player = makePlayer(); player.x = W/2; player.y = H/2;
+  enemies = []; orbs = []; slashes = []; shots = []; pulses = []; floats = []; trails = [];
   wave = 1; kills = 0; spawnTimer = 0; simSec = 0; gameOver = false; paused = false;
   document.getElementById('upgModal').classList.remove('show');
   switchTab('game');
@@ -276,10 +313,7 @@ document.addEventListener('visibilitychange', () => {
   else { lastTs = performance.now(); paused = (document.querySelector('.pane.active')?.id !== 'pane-game') || gameOver || document.getElementById('upgModal').classList.contains('show'); }
 });
 
-function updatePtr(e) {
-  const r = canvas.getBoundingClientRect();
-  pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top;
-}
+function updatePtr(e) { const r = canvas.getBoundingClientRect(); pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top; }
 
 function spawnEnemy() {
   if (enemies.length >= 28) return;
@@ -306,158 +340,130 @@ function openUpgrade() {
 
 function pickUpgrade(id) {
   if (id === 'jaw') player.dmg *= 1.35;
+  if (id === 'cleave') { player.cleaveRange = Math.min(118, player.cleaveRange + 14); player.cleaveArc = Math.min(1.45, player.cleaveArc + 0.22); }
+  if (id === 'acid') player.acidLv = Math.min(4, player.acidLv + 1);
   if (id === 'orbit') player.orbits = Math.min(5, player.orbits + 1);
+  if (id === 'armor') player.armor = Math.min(0.65, player.armor + 0.18);
+  if (id === 'magnet') player.magnetR = Math.min(220, player.magnetR * 1.45);
   if (id === 'pulse') { player.hasPulse = true; unlock('pheromone'); }
   if (id === 'heal') { player.maxHp += 15; player.hp = Math.min(player.maxHp, player.hp + 40); unlock('trophallaxis'); }
-  if (id === 'speed') { player.spd *= 1.18; player.atkCd *= 0.85; }
+  if (id === 'speed') { player.spd *= 1.18; player.atkInterval = Math.max(0.28, player.atkInterval * 0.85); }
   if (player.orbits >= 2) unlock('major');
-  beep(760, 0.08, 'triangle', 0.05);
+  playBiteSound(true);
   document.getElementById('upgModal').classList.remove('show');
   paused = false;
+  updateHUD();
 }
 
-function drawDetailedAnt(x, y, ang, scale, body, hi, jaw, phase = 0, flash = false) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(scale, scale);
+function drawPlayerAnt() {
+  const growth = Math.min(1.95, 1.32 + (player.lv - 1) * 0.085);
+  const jawScale = 1 + Math.min(0.65, (player.dmg - 18) / 45);
+  const gasterScale = 1 + Math.min(0.45, (player.maxHp - 100) / 140);
+  const snap = Math.sin(player.biteAnim * Math.PI) * 0.42;
+  const flash = player.hurt > 0;
 
-  ctx.fillStyle = 'rgba(0,0,0,0.32)';
-  ctx.beginPath(); ctx.ellipse(-2, 3, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.translate(player.x, player.y); ctx.rotate(player.angle);
 
-  const legCol = flash ? '#fff' : hi;
-  ctx.strokeStyle = legCol; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+  // 硬化背甲光環
+  if (player.armor > 0) {
+    ctx.strokeStyle = `rgba(242, 193, 78, ${0.16 + player.armor * 0.35})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 22 * growth, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  ctx.scale(growth, growth);
+  ctx.fillStyle = 'rgba(0,0,0,0.34)';
+  ctx.beginPath(); ctx.ellipse(-2, 3.2, 12, 6.2, 0, 0, Math.PI * 2); ctx.fill();
+
+  const hi = flash ? '#fff' : (player.lv >= 5 ? '#d97a43' : '#8c6443');
+  const body = flash ? '#fff' : (player.lv >= 8 ? '#3d1c12' : '#241812');
+
+  ctx.strokeStyle = hi; ctx.lineWidth = 1.45; ctx.lineCap = 'round';
   for (let side of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
       const base = (i - 1) * 0.72;
-      const swing = Math.sin(phase + i * 1.8 + (side > 0 ? Math.PI : 0)) * 0.25;
-      const a = base + swing;
-      const ox = (1 - i) * 3.2;
+      const swing = Math.sin(player.leg + i * 1.8 + (side > 0 ? Math.PI : 0)) * 0.25;
+      const a = base + swing, ox = (1 - i) * 3.2;
       ctx.beginPath();
       ctx.moveTo(ox, side * 1.8);
       ctx.lineTo(ox + Math.cos(a) * 6.5, side * (5.2 + Math.abs(Math.sin(a)) * 2));
       ctx.lineTo(ox + Math.cos(a) * 10.5, side * (8.2 + Math.abs(Math.sin(a)) * 2));
       ctx.stroke();
     }
-  }
-
-  ctx.beginPath();
-  ctx.moveTo(7.2, -1.6); ctx.quadraticCurveTo(12, -5.5, 15, -3.8);
-  ctx.moveTo(7.2, 1.6);  ctx.quadraticCurveTo(12, 5.5, 15, 3.8);
-  ctx.stroke();
-
-  if (jaw) {
-    ctx.strokeStyle = flash ? '#fff' : '#f2c14e'; ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(8, -2.1); ctx.lineTo(13.5, -0.8);
-    ctx.moveTo(8, 2.1);  ctx.lineTo(13.5, 0.8);
+    ctx.moveTo(7.2, side * 1.6); ctx.quadraticCurveTo(12, side * 5.5, 15, side * 3.8);
     ctx.stroke();
   }
 
-  ctx.fillStyle = flash ? '#fff' : hi;
+  // 成長型大顎（咬合時開合）
+  ctx.strokeStyle = flash ? '#fff' : '#f5c75d';
+  ctx.lineWidth = 2.1 * jawScale;
+  ctx.beginPath();
+  ctx.moveTo(8, -2.2); ctx.quadraticCurveTo(13.5 * jawScale, -4.5 - snap * 5, 15.5 * jawScale, -0.8 - snap * 3);
+  ctx.moveTo(8, 2.2);  ctx.quadraticCurveTo(13.5 * jawScale, 4.5 + snap * 5, 15.5 * jawScale, 0.8 + snap * 3);
+  ctx.stroke();
+
+  ctx.fillStyle = hi;
   ctx.beginPath(); ctx.ellipse(-4.5, 0, 2.1, 1.6, 0, 0, Math.PI * 2); ctx.fill();
-
-  ctx.fillStyle = flash ? '#fff' : body;
-  ctx.beginPath(); ctx.ellipse(-10.5, 0, 6.6, 4.4, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(-0.5, 0, 5.0, 2.8, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(6.4, 0, 4.3, 3.7, 0, 0, Math.PI * 2); ctx.fill();
-
-  ctx.strokeStyle = flash ? '#fff' : hi; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.ellipse(-10.5, 0, 5.8, 3.6, 0, 0, Math.PI * 2); ctx.stroke();
-
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.ellipse(-10.8, 0, 6.8 * gasterScale, 4.6 * gasterScale, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-0.5, 0, 5.2, 3.0, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(6.5, 0, 4.5 * jawScale, 3.9 * jawScale, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = hi; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(-10.8, 0, 5.9 * gasterScale, 3.7 * gasterScale, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = '#f5d292';
   ctx.fillRect(6.2, -2.8, 1.8, 1.2); ctx.fillRect(6.2, 1.6, 1.8, 1.2);
   ctx.restore();
 }
 
+function drawOrbitAnt(x, y, ang) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(0.86, 0.86);
+  ctx.strokeStyle = '#d9735b'; ctx.lineWidth = 1.3;
+  for (let s of [-1, 1]) for (let i = -1; i <= 1; i++) {
+    ctx.beginPath(); ctx.moveTo(i * 3, s * 1.8); ctx.lineTo(i * 5.8, s * 7.8); ctx.stroke();
+  }
+  ctx.fillStyle = '#3b1912';
+  ctx.beginPath(); ctx.ellipse(-8.5, 0, 5.4, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-0.5, 0, 4.2, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(5.8, 0, 3.6, 3.1, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
 function drawEnemy(e) {
   const ang = Math.atan2(player.y - e.y, player.x - e.x);
-  const flash = e.hit > 0;
-  const wiggle = Math.sin(e.phase) * 0.14;
-
+  const flash = e.hit > 0, wiggle = Math.sin(e.phase) * 0.14;
   ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(ang);
 
   if (e.type === 'beetle') {
-    // 掠食性步行蟲：足、觸角、前胸背板與鞘翅中縫
-    ctx.fillStyle = 'rgba(0,0,0,0.34)';
-    ctx.beginPath(); ctx.ellipse(-1, 3, 16, 10, 0, 0, Math.PI * 2); ctx.fill();
-
-    ctx.strokeStyle = flash ? '#fff' : '#d47c6a';
-    ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+    ctx.fillStyle = 'rgba(0,0,0,0.34)'; ctx.beginPath(); ctx.ellipse(-1, 3, 16, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = flash ? '#fff' : '#d47c6a'; ctx.lineWidth = 1.6;
     for (let s of [-1, 1]) {
-      for (let i = -1; i <= 1; i++) {
-        const sy = s * (11 + Math.sin(e.phase + i) * 1.4);
-        ctx.beginPath();
-        ctx.moveTo(i * 5, s * 6);
-        ctx.lineTo(i * 9 + 2, sy);
-        ctx.stroke();
-      }
-      ctx.beginPath();
-      ctx.moveTo(11, s * 3.5); ctx.quadraticCurveTo(17, s * 8.5, 20, s * 6);
-      ctx.stroke();
+      for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 5, s * 6); ctx.lineTo(i * 9 + 2, s * (11 + Math.sin(e.phase + i) * 1.4)); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(11, s * 3.5); ctx.quadraticCurveTo(17, s * 8.5, 20, s * 6); ctx.stroke();
     }
-
-    ctx.fillStyle = flash ? '#fff' : '#4a1b17';
-    ctx.beginPath(); ctx.ellipse(-2, 0, 15, 10.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = flash ? '#fff' : '#4a1b17'; ctx.beginPath(); ctx.ellipse(-2, 0, 15, 10.5, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = flash ? '#fff' : '#c95649'; ctx.lineWidth = 1.6; ctx.stroke();
-
-    // 前胸背板與鞘翅中線
-    ctx.fillStyle = flash ? '#fff' : '#6c2a22';
-    ctx.beginPath(); ctx.ellipse(7.5, 0, 6.2, 7.2, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = flash ? '#fff' : '#e08b78'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(2, 0); ctx.stroke();
-
-    // 大顎
-    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(12, -3); ctx.lineTo(17, -1.2);
-    ctx.moveTo(12, 3);  ctx.lineTo(17, 1.2);
-    ctx.stroke();
+    ctx.fillStyle = flash ? '#fff' : '#6c2a22'; ctx.beginPath(); ctx.ellipse(7.5, 0, 6.2, 7.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = flash ? '#fff' : '#e08b78'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(2, 0); ctx.stroke();
   } else if (e.type === 'scout') {
-    // 流浪大頭蟻斥候：橘褐頭殼、三段體節、外折觸角
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.beginPath(); ctx.ellipse(-1, 2.5, 11, 5.5, 0, 0, Math.PI * 2); ctx.fill();
-
-    ctx.strokeStyle = flash ? '#fff' : '#e69d45';
-    ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(-1, 2.5, 11, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = flash ? '#fff' : '#e69d45'; ctx.lineWidth = 1.3;
     for (let s of [-1, 1]) {
-      for (let i = -1; i <= 1; i++) {
-        ctx.beginPath();
-        ctx.moveTo(i * 3.5, s * 2.2);
-        ctx.lineTo(i * 6.5, s * (7.5 + Math.sin(e.phase + i) * 1.4));
-        ctx.stroke();
-      }
-      ctx.beginPath();
-      ctx.moveTo(8, s * 2); ctx.quadraticCurveTo(13, s * 7, 16, s * 4.5);
-      ctx.stroke();
+      for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 3.5, s * 2.2); ctx.lineTo(i * 6.5, s * (7.5 + Math.sin(e.phase + i) * 1.4)); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(8, s * 2); ctx.quadraticCurveTo(13, s * 7, 16, s * 4.5); ctx.stroke();
     }
-
     ctx.fillStyle = flash ? '#fff' : '#5e3214';
     ctx.beginPath(); ctx.ellipse(-9, 0, 5.6, 3.8, 0, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(-1, 0, 4.4, 2.4, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = flash ? '#fff' : '#c96d24';
     ctx.beginPath(); ctx.ellipse(6.5, 0, 4.8, 4.1, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffe2a6';
-    ctx.fillRect(7.5, -2.6, 1.6, 1.2); ctx.fillRect(7.5, 1.4, 1.6, 1.2);
   } else {
-    // 巢穴蟎蟲：棕黃卵圓軀體、6 隻短足與口器
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.beginPath(); ctx.ellipse(0, 2.5, 9, 6, 0, 0, Math.PI * 2); ctx.fill();
-
-    ctx.strokeStyle = flash ? '#fff' : '#c9db9a';
-    ctx.lineWidth = 1.3; ctx.lineCap = 'round';
-    for (let s of [-1, 1]) {
-      for (let i = -1; i <= 1; i++) {
-        ctx.beginPath();
-        ctx.moveTo(i * 3, s * 4.5);
-        ctx.lineTo(i * 5.2 + wiggle * 6, s * 9.5);
-        ctx.stroke();
-      }
-    }
-    ctx.fillStyle = flash ? '#fff' : '#7b9c4c';
-    ctx.beginPath(); ctx.ellipse(0, 0, 8.8, 6.8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = flash ? '#fff' : '#b7d486'; ctx.lineWidth = 1.1; ctx.stroke();
-    ctx.fillStyle = flash ? '#fff' : '#d6b666';
-    ctx.beginPath(); ctx.ellipse(8.2, 0, 3.2, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(0, 2.5, 9, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = flash ? '#fff' : '#c9db9a'; ctx.lineWidth = 1.3;
+    for (let s of [-1, 1]) for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 3, s * 4.5); ctx.lineTo(i * 5.2 + wiggle * 6, s * 9.5); ctx.stroke(); }
+    ctx.fillStyle = flash ? '#fff' : '#7b9c4c'; ctx.beginPath(); ctx.ellipse(0, 0, 8.8, 6.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = flash ? '#fff' : '#d6b666'; ctx.beginPath(); ctx.ellipse(8.2, 0, 3.2, 2.4, 0, 0, Math.PI * 2); ctx.fill();
   }
-
   ctx.restore();
 }
 
@@ -479,6 +485,7 @@ function updateHUD() {
   document.getElementById('killPill').textContent = `擊殺 ${kills}`;
   document.getElementById('hpFill').style.width = `${(player.hp/player.maxHp)*100}%`;
   document.getElementById('hpText').textContent = Math.ceil(player.hp);
+  document.getElementById('stageBadge').textContent = getStageName();
   document.getElementById('xpFill').style.width = `${Math.min(100, (player.xp/player.nextXp)*100)}%`;
   document.getElementById('bestWave').textContent = data.bestWave;
   document.getElementById('totalKills').textContent = data.totalKills;
@@ -492,44 +499,63 @@ function update(dt) {
   wave = Math.min(99, 1 + Math.floor(simSec / (REAL_DAY * 3.5)));
   if (wave >= 5) unlock('wave5');
 
-  let vx = 0, vy = 0;
+  // 純手動走位
   if (pointer.active) {
     const dx = pointer.x - player.x, dy = pointer.y - player.y, d = Math.hypot(dx, dy);
-    if (d > 6) { vx = dx / d; vy = dy / d; }
-  } else if (autoMove && enemies.length) {
-    let near = enemies[0], best = 1e9;
-    enemies.forEach(e => { const d = Math.hypot(e.x - player.x, e.y - player.y); if (d < best) { best = d; near = e; } });
-    const d = Math.hypot(near.x - player.x, near.y - player.y) || 1;
-    vx = (-near.y + player.y) / d * 0.7 - (near.x - player.x) / d * 0.3;
-    vy = (near.x - player.x) / d * 0.7 - (near.y - player.y) / d * 0.3;
-  }
-  if (vx || vy) {
-    const n = Math.hypot(vx, vy) || 1;
-    player.x = Math.max(20, Math.min(W - 20, player.x + (vx / n) * player.spd * dt));
-    player.y = Math.max(20, Math.min(H - 20, player.y + (vy / n) * player.spd * dt));
-    player.angle = Math.atan2(vy, vx);
-    player.leg += dt * 18;
-    if (trails.length < 36 && Math.random() < 0.4) trails.push({ x: player.x, y: player.y, l: 0.4 });
+    if (d > 6) {
+      player.x = Math.max(22, Math.min(W - 22, player.x + (dx / d) * player.spd * dt));
+      player.y = Math.max(22, Math.min(H - 22, player.y + (dy / d) * player.spd * dt));
+      player.angle = Math.atan2(dy, dx);
+      player.leg += dt * 18;
+      if (trails.length < 36 && Math.random() < 0.4) trails.push({ x: player.x, y: player.y, l: 0.4 });
+    }
   }
 
   spawnTimer -= dt;
   if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = Math.max(0.32, 1.1 - wave * 0.06); }
 
+  if (player.biteAnim > 0) player.biteAnim = Math.max(0, player.biteAnim - dt * 4.2);
+
+  // 大顎咬合攻擊
   player.atkCd -= dt;
   if (player.atkCd <= 0 && enemies.length) {
-    player.atkCd = 0.65;
+    player.atkCd = player.atkInterval;
     let target = enemies[0], best = 1e9;
     enemies.forEach(e => { const d = Math.hypot(e.x - player.x, e.y - player.y); if (d < best) { best = d; target = e; } });
     const ang = Math.atan2(target.y - player.y, target.x - player.x);
-    player.angle = ang;
-    slashes.push({ x: player.x, y: player.y, ang, life: 0.2 });
-    beep(420, 0.04, 'square', 0.03);
+    if (!pointer.active) player.angle = ang;
+    player.biteAnim = 1;
+    slashes.push({ x: player.x, y: player.y, ang, r: player.cleaveRange * 0.65, arc: player.cleaveArc, life: 0.18 });
+    let hitAny = false;
     enemies.forEach(e => {
-      if (Math.hypot(e.x - player.x, e.y - player.y) < 72) {
-        e.hp -= player.dmg; e.hit = 0.12;
+      if (Math.hypot(e.x - player.x, e.y - player.y) < player.cleaveRange) {
+        e.hp -= player.dmg; e.hit = 0.12; hitAny = true;
         if (floats.length < 24) floats.push({ x: e.x, y: e.y, t: `-${Math.round(player.dmg)}`, c: '#ffd996', l: 0.55 });
       }
     });
+    if (hitAny) playBiteSound(player.dmg >= 35);
+  }
+
+  // 甲酸噴射彈幕
+  if (player.acidLv > 0) {
+    player.acidCd -= dt;
+    if (player.acidCd <= 0 && enemies.length) {
+      player.acidCd = Math.max(0.75, 1.9 - player.acidLv * 0.25);
+      let target = enemies[0], best = 1e9;
+      enemies.forEach(e => { const d = Math.hypot(e.x - player.x, e.y - player.y); if (d < best) { best = d; target = e; } });
+      const ang = Math.atan2(target.y - player.y, target.x - player.x);
+      shots.push({ x: player.x, y: player.y, vx: Math.cos(ang) * 290, vy: Math.sin(ang) * 290, dmg: player.dmg * (0.55 + player.acidLv * 0.15), life: 1.1 });
+    }
+  }
+
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i];
+    s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    let hit = false;
+    for (let e of enemies) {
+      if (Math.hypot(e.x - s.x, e.y - s.y) < e.r + 7) { e.hp -= s.dmg; e.hit = 0.1; hit = true; break; }
+    }
+    if (hit || s.life <= 0) shots.splice(i, 1);
   }
 
   if (player.hasPulse) {
@@ -557,7 +583,7 @@ function update(dt) {
     e.phase += dt * 14;
     orbitPts.forEach(o => { if (Math.hypot(e.x - o.x, e.y - o.y) < e.r + 10) e.hp -= player.dmg * 0.7 * dt * 5; });
     if (d < e.r + 14) {
-      player.hp -= e.dmg * dt * 1.6; player.hurt = 0.12;
+      player.hp -= e.dmg * (1 - player.armor) * dt * 1.6; player.hurt = 0.12;
       if (player.hp <= 0) { player.hp = 0; gameOver = true; paused = true; save(); updateHUD(); }
     }
     if (e.hp <= 0) {
@@ -567,15 +593,14 @@ function update(dt) {
       if (data.killByType.beetle >= 3) unlock('beetle');
       if (orbs.length < 40) orbs.push({ x: e.x, y: e.y, v: 4 });
       enemies.splice(i, 1);
-      beep(680, 0.04, 'sine', 0.035);
     }
   }
 
   for (let i = orbs.length - 1; i >= 0; i--) {
     const o = orbs[i];
     const dx = player.x - o.x, dy = player.y - o.y, d = Math.hypot(dx, dy) || 1;
-    if (d < 88) { o.x += (dx/d)*245*dt; o.y += (dy/d)*245*dt; }
-    if (d < 18) {
+    if (d < player.magnetR) { o.x += (dx/d)*255*dt; o.y += (dy/d)*255*dt; }
+    if (d < 20) {
       player.xp += o.v; data.pickupCount++;
       if (data.pickupCount >= 15) unlock('trophallaxis');
       orbs.splice(i, 1);
@@ -597,39 +622,24 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.drawImage(groundCache, 0, 0, W, H);
 
-  trails.forEach(t => {
-    ctx.fillStyle = `rgba(217, 130, 43, ${t.l * 0.35})`;
-    ctx.beginPath(); ctx.arc(t.x, t.y, 3, 0, Math.PI * 2); ctx.fill();
-  });
-
-  pulses.forEach(p => {
-    ctx.strokeStyle = `rgba(126,196,255,${p.life*1.6})`; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.stroke();
-  });
+  trails.forEach(t => { ctx.fillStyle = `rgba(217,130,43,${t.l*0.35})`; ctx.beginPath(); ctx.arc(t.x, t.y, 3, 0, Math.PI*2); ctx.fill(); });
+  pulses.forEach(p => { ctx.strokeStyle = `rgba(126,196,255,${p.life*1.6})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.stroke(); });
+  shots.forEach(s => { ctx.fillStyle = '#a8e66b'; ctx.beginPath(); ctx.arc(s.x, s.y, 4.5, 0, Math.PI*2); ctx.fill(); });
 
   orbs.forEach(o => {
-    ctx.fillStyle = 'rgba(242,193,78,0.28)';
-    ctx.beginPath(); ctx.arc(o.x, o.y, 7.5, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#ffe599';
-    ctx.beginPath(); ctx.arc(o.x, o.y, 3.8, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(242,193,78,0.28)'; ctx.beginPath(); ctx.arc(o.x, o.y, 7.5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffe599'; ctx.beginPath(); ctx.arc(o.x, o.y, 3.8, 0, Math.PI*2); ctx.fill();
   });
 
   enemies.forEach(drawEnemy);
-
-  for (let i = 0; i < player.orbits; i++) {
-    const a = orbitAngle + (i * Math.PI * 2) / player.orbits;
-    drawDetailedAnt(player.x + Math.cos(a)*46, player.y + Math.sin(a)*46, a + Math.PI/2, 0.88, '#3b1912', '#d9735b', true, orbitAngle * 5);
-  }
-  drawDetailedAnt(player.x, player.y, player.angle, 1.38, '#241812', '#8c6443', true, player.leg, player.hurt > 0);
+  orbitPtsDraw();
+  drawPlayerAnt();
 
   slashes.forEach(s => {
-    ctx.strokeStyle = `rgba(255,225,160,${Math.min(1, s.life*4.5)})`; ctx.lineWidth = 6; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(s.x, s.y, 46, s.ang - 0.72, s.ang + 0.72); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,225,160,${Math.min(1, s.life*5)})`; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, s.ang - s.arc, s.ang + s.arc); ctx.stroke();
   });
-
-  floats.forEach(f => {
-    ctx.fillStyle = f.c; ctx.font = 'bold 12px sans-serif'; ctx.fillText(f.t, f.x - 12, f.y);
-  });
+  floats.forEach(f => { ctx.fillStyle = f.c; ctx.font = 'bold 12px sans-serif'; ctx.fillText(f.t, f.x - 12, f.y); });
 
   if (gameOver) {
     ctx.fillStyle = 'rgba(0,0,0,0.74)'; ctx.fillRect(0, 0, W, H);
@@ -637,26 +647,26 @@ function draw() {
     ctx.fillText('群落防線失守', W/2, H/2 - 26);
     ctx.fillStyle = '#efe5d8'; ctx.font = '14px sans-serif';
     ctx.fillText(`撐過波次 ${wave}｜擊殺 ${kills}`, W/2, H/2 + 4);
-    ctx.fillStyle = '#d9822b';
-    ctx.fillText('切到「紀錄」分頁可重新開始', W/2, H/2 + 34);
+    ctx.fillStyle = '#d9822b'; ctx.fillText('切到「紀錄」分頁可重新開始', W/2, H/2 + 34);
     ctx.textAlign = 'left';
+  }
+}
+
+function orbitPtsDraw() {
+  for (let i = 0; i < player.orbits; i++) {
+    const a = orbitAngle + (i * Math.PI * 2) / player.orbits;
+    drawOrbitAnt(player.x + Math.cos(a)*46, player.y + Math.sin(a)*46, a + Math.PI/2);
   }
 }
 
 function loop(ts) {
   try {
     const dt = Math.min(0.05, Math.max(0, (ts - (lastTs || ts)) / 1000));
-    lastTs = ts;
-    update(dt);
-    draw();
-  } catch (e) {
-    paused = true;
-  }
+    lastTs = ts; update(dt); draw();
+  } catch (e) { paused = true; }
   requestAnimationFrame(loop);
 }
-renderCodex();
-updateHUD();
-requestAnimationFrame(loop);
+renderCodex(); updateHUD(); requestAnimationFrame(loop);
 </script>
 </body>
 </html>
