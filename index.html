@@ -5,592 +5,544 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#14110e" />
-  <title>蟻巢倖存者｜RO像素風</title>
+  <meta name="theme-color" content="#060b12" />
+  <title>蟻巢指令｜OGame 座標與跨日養成</title>
   <style>
     :root {
-      --bg: #14110e; --panel: #211b15; --border: #4a3b2c;
-      --text: #f3e8d8; --muted: #b39f86; --accent: #e08a2e;
-      --green: #7bc45c; --danger: #d95b4c;
+      --bg: #060b12;
+      --panel: #0d1724;
+      --panel-2: #122033;
+      --border: #25415e;
+      --border-hi: #4da6ff;
+      --text: #dce9f7;
+      --muted: #7c96b3;
+      --cyan: #48c9ff;
+      --amber: #f5a623;
+      --green: #4cd98a;
+      --danger: #ff5c5c;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
-    html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: "Noto Sans TC", sans-serif; }
-    .app { display: flex; flex-direction: column; height: 100dvh; max-width: 520px; margin: 0 auto; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: "Noto Sans TC", ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .app { display: flex; flex-direction: column; height: 100dvh; max-width: 560px; margin: 0 auto; border-left: 1px solid #152638; border-right: 1px solid #152638; }
     header {
       padding: calc(8px + var(--safe-top)) 12px 8px;
-      background: var(--panel); border-bottom: 2px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0;
+      background: linear-gradient(180deg, #132336 0%, #0b1420 100%);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
     }
-    .title { font-size: 0.96rem; font-weight: 800; color: #ffcf70; letter-spacing: 0.5px; }
-    .sub { font-size: 0.68rem; color: var(--muted); }
-    .hud-pills { display: flex; gap: 6px; font-size: 0.72rem; font-weight: 700; }
-    .pill { background: #14100c; border: 1px solid var(--border); padding: 4px 8px; border-radius: 6px; }
-    .xp-bar { height: 7px; background: #0e0b08; width: 100%; flex-shrink: 0; border-bottom: 1px solid #2c2218; }
-    .xp-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #58a6ff, #ffe07d); transition: width 0.12s linear; }
-    main { flex: 1; position: relative; overflow: hidden; }
-    .pane { display: none; width: 100%; height: 100%; }
+    .head-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .title { font-size: 0.9rem; font-weight: 800; color: var(--cyan); letter-spacing: 0.5px; }
+    .clock { font-size: 0.66rem; color: var(--amber); font-variant-numeric: tabular-nums; }
+    .res-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; font-size: 0.66rem; font-variant-numeric: tabular-nums; }
+    .res-box { background: var(--bg); border: 1px solid #1c3147; padding: 4px 5px; text-align: center; }
+    .res-box span { display: block; color: var(--muted); font-size: 0.6rem; }
+    .res-box strong { color: var(--text); font-size: 0.76rem; }
+    .res-box.neg strong { color: var(--danger); }
+
+    main { flex: 1; overflow-y: auto; padding: 10px 12px 18px; -webkit-overflow-scrolling: touch; }
+    .pane { display: none; }
     .pane.active { display: block; }
-    canvas { display: block; width: 100%; height: 100%; touch-action: none; background: #1d1610; image-rendering: pixelated; }
-    .overlay-top {
-      position: absolute; top: 10px; left: 10px; right: 10px;
-      display: flex; justify-content: space-between; align-items: center; pointer-events: none; z-index: 5; gap: 6px;
+    .banner { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; border: 1px solid var(--border); margin-bottom: 10px; background: #050a10; }
+
+    .offline-banner {
+      background: rgba(76, 217, 138, 0.1); border: 1px solid var(--green);
+      padding: 9px 11px; margin-bottom: 10px; font-size: 0.74rem; line-height: 1.5;
     }
-    .hp-box {
-      background: rgba(20,16,12,0.9); border: 2px solid var(--border); border-radius: 6px;
-      padding: 4px 9px; font-size: 0.72rem; display: flex; align-items: center; gap: 6px;
+    .offline-banner strong { color: var(--green); }
+    .offline-banner button { margin-top: 6px; background: var(--panel-2); border: 1px solid var(--green); color: var(--text); padding: 4px 10px; font-size: 0.7rem; cursor: pointer; }
+
+    .card { background: var(--panel); border: 1px solid var(--border); padding: 11px 12px; margin-bottom: 10px; }
+    .card h2 {
+      font-size: 0.82rem; color: var(--cyan); margin-bottom: 8px;
+      padding-bottom: 5px; border-bottom: 1px solid #1c324a;
+      display: flex; justify-content: space-between; align-items: center;
     }
-    .hp-mini { width: 68px; height: 8px; background: #2c1412; border: 1px solid #592622; overflow: hidden; }
-    .hp-fill { height: 100%; background: #e35b4b; width: 100%; }
-    .right-hud { display: flex; gap: 6px; align-items: center; }
-    .stage-badge {
-      background: rgba(33,27,21,0.94); border: 2px solid var(--accent);
-      color: #ffe29e; border-radius: 6px; padding: 4px 8px; font-size: 0.7rem; font-weight: 700;
-    }
-    .zoom-btn {
-      pointer-events: auto; background: rgba(33,27,21,0.95); border: 2px solid #755b3e;
-      color: var(--text); border-radius: 6px; padding: 4px 8px; font-size: 0.7rem; font-weight: 700; cursor: pointer;
-    }
-    .upgrade-modal {
-      display: none; position: absolute; inset: 0; background: rgba(10,8,6,0.9);
-      z-index: 20; padding: 16px; flex-direction: column; justify-content: center; gap: 9px;
-    }
-    .upgrade-modal.show { display: flex; }
-    .upgrade-modal h2 { text-align: center; color: #ffe29e; font-size: 1.04rem; margin-bottom: 2px; }
-    .upg-card {
-      background: var(--panel); border: 2px solid var(--accent); border-radius: 8px;
-      padding: 11px 12px; text-align: left; color: var(--text); cursor: pointer;
-    }
-    .upg-card strong { display: block; font-size: 0.9rem; color: #ffd37a; margin-bottom: 2px; }
-    .upg-card span { font-size: 0.75rem; color: var(--muted); }
-    .scroll-pane { height: 100%; overflow-y: auto; padding: 12px; -webkit-overflow-scrolling: touch; }
-    .card { background: var(--panel); border: 2px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
-    .card h2 { font-size: 0.9rem; color: #ffe29e; margin-bottom: 8px; display: flex; justify-content: space-between; }
-    .codex-item { background: #16120e; border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-bottom: 8px; }
-    .codex-item.unlocked { border-color: #8c6a43; }
-    .codex-item.locked { opacity: 0.65; border-style: dashed; }
-    .codex-head { display: flex; justify-content: space-between; font-size: 0.86rem; font-weight: 700; margin-bottom: 3px; }
-    .codex-sci { font-size: 0.7rem; color: #c4aa89; font-style: italic; margin-bottom: 4px; }
-    .codex-desc { font-size: 0.76rem; color: var(--muted); line-height: 1.45; }
-    .codex-item.unlocked .codex-desc { color: var(--text); }
-    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.8rem; }
-    .stat-box { background: #16120e; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+    .item { background: var(--bg); border: 1px solid #1c3147; padding: 9px 10px; margin-bottom: 8px; }
+    .item:last-child { margin-bottom: 0; }
+    .item-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
+    .item-name { font-size: 0.82rem; font-weight: 700; color: var(--text); }
+    .item-lv { font-size: 0.7rem; color: var(--amber); font-variant-numeric: tabular-nums; }
+    .item-desc { font-size: 0.7rem; color: var(--muted); line-height: 1.4; margin-bottom: 5px; }
+    .item-cost { font-size: 0.68rem; color: #9fc4eb; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+    .row { display: flex; gap: 6px; align-items: center; }
     button.btn {
-      width: 100%; min-height: 44px; background: #2e251c; border: 2px solid var(--border);
-      color: var(--text); border-radius: 8px; font-weight: 700; cursor: pointer; margin-top: 6px;
+      flex: 1; min-height: 35px; background: var(--panel-2); border: 1px solid var(--border-hi);
+      color: var(--text); font-size: 0.72rem; font-weight: 700; cursor: pointer; padding: 0 8px;
     }
-    button.btn.danger { border-color: var(--danger); color: #ffb3a8; }
+    button.btn:disabled { opacity: 0.4; border-color: #2b3f54; cursor: not-allowed; }
+    button.btn.warn { border-color: var(--amber); color: var(--amber); }
+    button.btn.danger { border-color: var(--danger); color: #ff9e9e; }
+    .queue-box {
+      background: rgba(72, 201, 255, 0.08); border: 1px solid var(--cyan);
+      padding: 8px 10px; font-size: 0.72rem; margin-bottom: 8px; font-variant-numeric: tabular-nums;
+    }
+    .log-list { font-size: 0.7rem; line-height: 1.5; color: var(--muted); max-height: 200px; overflow-y: auto; }
+    .log-list div { border-bottom: 1px solid #132233; padding: 3px 0; }
+    .log-list strong { color: var(--cyan); }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.72rem; font-variant-numeric: tabular-nums; }
+    .stat-cell { background: var(--bg); border: 1px solid #1c3147; padding: 7px 8px; }
+    .stat-cell span { color: var(--muted); font-size: 0.64rem; display: block; }
+    .coord-tag { color: var(--cyan); font-weight: 700; font-size: 0.72rem; }
+    .npc-scouted { font-size: 0.68rem; color: var(--green); margin-bottom: 6px; line-height: 1.4; }
+
     nav {
-      flex-shrink: 0; display: grid; grid-template-columns: repeat(3, 1fr);
-      background: var(--panel); border-top: 2px solid var(--border); padding-bottom: var(--safe-bottom);
+      flex-shrink: 0; display: grid; grid-template-columns: repeat(5, 1fr);
+      background: var(--panel); border-top: 1px solid var(--border); padding-bottom: var(--safe-bottom);
     }
     nav button {
-      background: none; border: none; color: var(--muted); padding: 9px 4px;
-      font-size: 0.74rem; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
+      background: none; border: none; color: var(--muted); padding: 8px 2px;
+      font-size: 0.66rem; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
     }
-    nav button.active { color: #ffcf70; font-weight: 700; }
+    nav button.active { color: var(--cyan); font-weight: 700; background: rgba(72, 201, 255, 0.09); }
   </style>
 </head>
 <body>
   <div class="app">
     <header>
-      <div>
-        <div class="title">🐜 蟻巢倖存者 RO</div>
-        <div class="sub" id="ecoClock">大黑巨山蟻｜7200x 生態第 0 天</div>
+      <div class="head-top">
+        <div class="title">[1:04:01] 大黑巨山蟻母巢</div>
+        <div class="clock" id="ecoClock">生態 DAY 0｜效率 100%</div>
       </div>
-      <div class="hud-pills">
-        <div class="pill" id="wavePill">波次 1</div>
-        <div class="pill" id="killPill">擊殺 0</div>
+      <div class="res-bar">
+        <div class="res-box"><span>糖蜜</span><strong id="rSugar">0</strong></div>
+        <div class="res-box"><span>蛋白</span><strong id="rProtein">0</strong></div>
+        <div class="res-box"><span>費洛蒙</span><strong id="rPhero">0</strong></div>
+        <div class="res-box" id="energyBox"><span>能量</span><strong id="rEnergy">0</strong></div>
       </div>
     </header>
-    <div class="xp-bar"><div class="xp-fill" id="xpFill"></div></div>
 
     <main>
-      <div id="pane-game" class="pane active">
-        <div class="overlay-top">
-          <div class="hp-box">
-            <span>HP</span>
-            <div class="hp-mini"><div class="hp-fill" id="hpFill"></div></div>
-            <span id="hpText">100</span>
-          </div>
-          <div class="right-hud">
-            <div class="stage-badge" id="stageBadge">巨山蟻 Lv.1</div>
-            <button class="zoom-btn" id="zoomBtn" onclick="toggleZoom()">視角 1.0x</button>
+      <div id="offlineBox"></div>
+
+      <div id="pane-overview" class="pane active">
+        <img class="banner" src="assets/overview.jpg.jpeg" alt="總部穹頂" onerror="this.style.display='none'" />
+        <div id="queueBanner"></div>
+        <div class="card">
+          <h2><span>[OVERVIEW] 群落總覽</span><span id="colonyRank" style="color:var(--amber);font-size:0.7rem;">初創巢穴</span></h2>
+          <div class="stat-grid">
+            <div class="stat-cell"><span>糖蜜 / 小時</span><strong id="rateSugar">0</strong></div>
+            <div class="stat-cell"><span>蛋白 / 小時</span><strong id="rateProtein">0</strong></div>
+            <div class="stat-cell"><span>費洛蒙 / 小時</span><strong id="ratePhero">0</strong></div>
+            <div class="stat-cell"><span>總積分</span><strong id="scoreVal">0</strong></div>
           </div>
         </div>
-        <canvas id="gameCanvas"></canvas>
-
-        <div class="upgrade-modal" id="upgModal">
-          <h2>🧬 群落演化三選一（Lv.<span id="lvSpan">1</span>）</h2>
-          <div id="upgChoices"></div>
-        </div>
-      </div>
-
-      <div id="pane-codex" class="pane">
-        <div class="scroll-pane">
-          <div class="card">
-            <h2><span>📖 大黑巨山蟻生態圖鑑</span><span id="codexProg" style="color:var(--green);font-size:0.78rem;">0 / 8</span></h2>
-            <div id="codexList"></div>
-          </div>
+        <div class="card">
+          <h2><span>[LOG] 戰報與離線日誌</span></h2>
+          <div class="log-list" id="logList"></div>
         </div>
       </div>
 
-      <div id="pane-stats" class="pane">
-        <div class="scroll-pane">
-          <div class="card">
-            <h2><span>巢群紀錄與設定</span></h2>
-            <div class="stat-grid">
-              <div class="stat-box">最高波次：<strong id="bestWave">1</strong></div>
-              <div class="stat-box">累計擊殺：<strong id="totalKills">0</strong></div>
-              <div class="stat-box">兵蟻護衛：<strong id="orbitCount">1</strong></div>
-              <div class="stat-box">大顎傷害：<strong id="dmgVal">18</strong></div>
+      <div id="pane-build" class="pane">
+        <img class="banner" src="assets/build.jpg.jpeg" alt="建設設施" onerror="this.style.display='none'" />
+        <div class="card">
+          <h2><span>[FACILITIES] 跨日建設佇列</span><span style="font-size:0.66rem;color:var(--muted);">高階需數小時</span></h2>
+          <div id="buildList"></div>
+        </div>
+      </div>
+
+      <div id="pane-map" class="pane">
+        <div class="card">
+          <h2><span>[SECTOR 1:04] 鄰近座標與 NPC 巢穴</span><span style="font-size:0.66rem;color:var(--muted);">偵察後掠奪</span></h2>
+          <div id="npcList"></div>
+        </div>
+      </div>
+
+      <div id="pane-fleet" class="pane">
+        <img class="banner" src="assets/fleet.jpg.jpeg" alt="遠征編隊" onerror="this.style.display='none'" />
+        <div class="card">
+          <h2><span>[COLONY] 階級培育</span></h2>
+          <div id="unitList"></div>
+        </div>
+        <div class="card">
+          <h2><span>[RESEARCH] 演化科技</span></h2>
+          <div id="techList"></div>
+        </div>
+      </div>
+
+      <div id="pane-sys" class="pane">
+        <div class="card">
+          <h2><span>[SYSTEM] 存檔與測試工具</span></h2>
+          <div class="item">
+            <div class="item-desc">所有資源、跨日建設與艦隊航行皆依真實時間計算，關閉網頁後再回來會彈出離線結算通知。</div>
+            <div class="row">
+              <button class="btn warn" onclick="simulateHours(1)">快進測試 +1 小時</button>
+              <button class="btn" onclick="exportSave()">複製存檔碼</button>
             </div>
-            <button class="btn" id="sfxToggle" onclick="toggleSfx()">🔊 咬合音效：開啟</button>
-            <button class="btn danger" onclick="resetRun()">🔄 重新開始本局（保留圖鑑）</button>
+            <div class="row" style="margin-top:6px;">
+              <button class="btn danger" onclick="hardReset()">重置巢穴</button>
+            </div>
           </div>
         </div>
       </div>
     </main>
 
     <nav>
-      <button class="active" data-tab="game" onclick="switchTab('game')"><span>⚔️</span><span>倖存</span></button>
-      <button data-tab="codex" onclick="switchTab('codex')"><span>📖</span><span>圖鑑</span></button>
-      <button data-tab="stats" onclick="switchTab('stats')"><span>📊</span><span>紀錄</span></button>
+      <button class="active" data-tab="overview" onclick="switchTab('overview')"><span>📡</span><span>總覽</span></button>
+      <button data-tab="build" onclick="switchTab('build')"><span>🏗️</span><span>建設</span></button>
+      <button data-tab="map" onclick="switchTab('map')"><span>🗺️</span><span>座標</span></button>
+      <button data-tab="fleet" onclick="switchTab('fleet')"><span>🐜</span><span>兵科</span></button>
+      <button data-tab="sys" onclick="switchTab('sys')"><span>⚙️</span><span>系統</span></button>
     </nav>
   </div>
 
 <script>
-const SAVE_KEY = 'ant_survivor_ro_v7';
+const SAVE_KEY = 'ant_ogame_v2_map';
 const REAL_DAY = 86400;
-const WORLD_W = 1152, WORLD_H = 1472;
-const TILE = 64;
 
-const CODEX = [
-  { id: 'camponotus', title: '大黑巨山蟻', sci: 'Camponotus japonicus', desc: '耐旱的大型巨山蟻，大顎咬合力強，適合在開闊地表進行近身防禦。', cond: '初始解鎖' },
-  { id: 'scout', title: '流浪大頭蟻斥候', sci: 'Foraging Scout', desc: '移動速度較快，常率先觸碰費洛蒙路徑試探巢口。', cond: '擊殺 5 隻斥候' },
-  { id: 'mite', title: '巢穴蟎蟲', sci: 'Nest Mites', desc: '體型微小但數量密集，偏好高濕與殘餌區。', cond: '擊殺 10 隻蟎蟲' },
-  { id: 'beetle', title: '掠食性步行蟲', sci: 'Carabidae', desc: '甲殼厚實、衝撞傷害高，是中後期最危險的地面天敵。', cond: '擊殺 3 隻步行蟲' },
-  { id: 'trophallaxis', title: '交哺回血', sci: 'Trophallaxis', desc: '工蟻透過反芻分享營養，在戰損時能快速恢復體力。', cond: '升等或拾取費洛蒙 15 次' },
-  { id: 'major', title: '大型兵蟻護衛', sci: 'Major Worker', desc: '環繞蟻后巡弋的巨顎階級，能替主體擋下近身敵群。', cond: '進化出 ≥ 2 隻兵蟻護衛' },
-  { id: 'pheromone', title: '費洛蒙震波', sci: 'Alarm Pheromone', desc: '釋放警報費洛蒙形成環形脈衝，驅散包圍的敵群。', cond: '解鎖費洛蒙脈衝技能' },
-  { id: 'wave5', title: '建立穩定群落', sci: 'Colony Milestone', desc: '撐過第 5 波生態考驗，證明群落已具備獨立防禦力。', cond: '抵達波次 5' }
-];
+const BUILDINGS = {
+  sugarMine:  { name: '蜜露採集場', desc: '基礎糖蜜來源（Lv.3 起進入小時級跨日施工）。', baseCost: { s: 60, p: 15, f: 0 }, mult: 1.55, baseSec: 30, timeMult: 2.8, energy: 10 },
+  proteinLab: { name: '蛋白育幼室', desc: '培育幼蟲與組織，穩定產出蛋白。', baseCost: { s: 48, p: 24, f: 0 }, mult: 1.6, baseSec: 40, timeMult: 2.8, energy: 12 },
+  pheroTank:  { name: '費洛蒙精煉槽', desc: '萃取資訊素，供偵察、掠奪與研發。', baseCost: { s: 120, p: 60, f: 0 }, mult: 1.55, baseSec: 55, timeMult: 2.9, energy: 18 },
+  solarLeaf:  { name: '太陽能溫室', desc: '維持巢溫與代謝能量，避免產率下降。', baseCost: { s: 75, p: 30, f: 0 }, mult: 1.5, baseSec: 35, timeMult: 2.7, energy: 0 },
+  storage:    { name: '蟻巢糧倉', desc: '提升三項資源的儲存上限（每級 +60%）。', baseCost: { s: 200, p: 100, f: 0 }, mult: 1.8, baseSec: 60, timeMult: 2.8, energy: 0 }
+};
 
-const UPGRADES = [
-  { id: 'jaw', title: '⚔️ 強化巨顎咬合', desc: '大顎傷害 +35%、本體顎部更粗壯' },
-  { id: 'cleave', title: '🪓 裂顎橫掃', desc: '揮擊角度與範圍擴大，可同時咬到更多敵人' },
-  { id: 'acid', title: '🧪 甲酸噴射', desc: '額外向最近敵人噴出酸液彈幕' },
-  { id: 'orbit', title: '🛡️ 增援兵蟻護衛', desc: '新增 1 隻環繞兵蟻（上限 5）' },
-  { id: 'armor', title: '🪨 幾丁質硬化', desc: '受到的傷害降低 18%、背甲光環強化' },
-  { id: 'magnet', title: '🧲 費洛蒙牽引', desc: '拾取經驗珠範圍擴大 +45%' },
-  { id: 'pulse', title: '📡 警報費洛蒙脈衝', desc: '每 3.2 秒釋放環形震波清怪' },
-  { id: 'heal', title: '🍯 交哺營養補給', desc: '回復 40 HP 並提高最大生命 +15' },
-  { id: 'speed', title: '💨 步足節律加速', desc: '移動速度 +18%、咬合冷卻縮短' }
-];
+const TECHS = {
+  comm:   { name: '費洛蒙通訊', desc: '每級提升採集效率 +10%、縮短偵察時間 10%。', baseCost: { s: 120, p: 160, f: 60 }, mult: 1.8, baseSec: 90, timeMult: 2.6 },
+  armor:  { name: '幾丁質強化', desc: '降低掠奪戰損、提升戰利品上限 +15%。', baseCost: { s: 200, p: 100, f: 80 }, mult: 1.85, baseSec: 120, timeMult: 2.6 },
+  colony: { name: '多后制代謝', desc: '每級縮短建設與研發時間 8%。', baseCost: { s: 180, p: 180, f: 120 }, mult: 1.9, baseSec: 150, timeMult: 2.6 }
+};
 
-let data = { bestWave: 1, totalKills: 0, pickupCount: 0, killByType: { scout: 0, mite: 0, beetle: 0 }, unlocked: ['camponotus'], sfx: true };
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) data = { ...data, ...s }; } catch (e) {}
+const UNITS = {
+  worker: { name: '大黑工蟻', desc: '高負重採集單位，掠奪時協助搬運資源。', cost: { s: 40, p: 20, f: 0 } },
+  major:  { name: '大型兵蟻', desc: '掠奪主力，具備高攻防數值。', cost: { s: 100, p: 80, f: 20 } },
+  scout:  { name: '斥候飛蟻', desc: '偵察鄰近座標，揭露防禦與資源儲量。', cost: { s: 80, p: 60, f: 50 } }
+};
 
-const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
-let W = 400, H = 500, dpr = 1, zoom = 1.0;
-
-// 預先生成 RO 風格草土磚塊種子
-const tileSeeds = [];
-for (let ty = 0; ty < WORLD_H / TILE; ty++) {
-  const row = [];
-  for (let tx = 0; tx < WORLD_W / TILE; tx++) row.push(((tx * 73856093) ^ (ty * 19349663)) & 255);
-  tileSeeds.push(row);
+function defaultNPCs() {
+  return [
+    { id: 'n1', coord: '1:04:02', name: '流浪大頭蟻前哨', distMin: 1, def: 12, s: 450, p: 220, f: 30, scouted: false, regenTs: Date.now() },
+    { id: 'n2', coord: '1:04:05', name: '樹根蚜蟲牧場', distMin: 2, def: 28, s: 900, p: 420, f: 80, scouted: false, regenTs: Date.now() },
+    { id: 'n3', coord: '1:04:09', name: '腐木黑蟻據點', distMin: 4, def: 55, s: 1600, p: 850, f: 220, scouted: false, regenTs: Date.now() },
+    { id: 'n4', coord: '1:04:12', name: '石隙步行蟲巢', distMin: 8, def: 110, s: 3200, p: 1600, f: 520, scouted: false, regenTs: Date.now() }
+  ];
 }
 
-function resize() {
-  const r = canvas.parentElement.getBoundingClientRect();
-  dpr = Math.min(1.25, window.devicePixelRatio || 1);
-  W = Math.max(300, Math.floor(r.width)); H = Math.max(300, Math.floor(r.height));
-  canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
-}
-resize();
-window.addEventListener('resize', resize);
-
-function makePlayer() {
+function defaultState() {
   return {
-    x: WORLD_W / 2, y: WORLD_H / 2, hp: 100, maxHp: 100, angle: 0, spd: 178, dmg: 18,
-    atkInterval: 0.62, atkCd: 0, biteAnim: 0, cleaveRange: 76, cleaveArc: 0.76,
-    acidLv: 0, acidCd: 0, armor: 0, magnetR: 96, pulseCd: 0, hasPulse: false, orbits: 1,
-    lv: 1, xp: 0, nextXp: 12, leg: 0, hurt: 0
+    lastTs: Date.now(),
+    ecoSec: 0,
+    res: { s: 260, p: 160, f: 60 },
+    b: { sugarMine: 1, proteinLab: 1, pheroTank: 0, solarLeaf: 1, storage: 1 },
+    t: { comm: 0, armor: 0, colony: 0 },
+    u: { worker: 5, major: 2, scout: 2 },
+    npcs: defaultNPCs(),
+    buildQ: null,
+    techQ: null,
+    missionQ: null,
+    logs: ['[系統] 座標 [1:04:01] 母巢已上線，建議先前往「座標」偵察鄰近據點。']
   };
 }
 
-let player = makePlayer();
-let cam = { x: player.x, y: player.y };
-let pointer = { active: false, sx: W/2, sy: H/2 };
-let enemies = [], orbs = [], slashes = [], shots = [], pulses = [], floats = [], trails = [];
-let wave = 1, kills = 0, spawnTimer = 0, simSec = 0, paused = false, gameOver = false, lastTs = 0, orbitAngle = 0, hudTimer = 0;
+let state = defaultState();
+let offlineNotice = null;
+try {
+  const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+  if (saved && saved.res) state = { ...defaultState(), ...saved, res: { ...defaultState().res, ...saved.res }, b: { ...defaultState().b, ...saved.b }, t: { ...defaultState().t, ...saved.t }, u: { ...defaultState().u, ...saved.u } };
+} catch (e) {}
 
-let audioCtx = null, noiseBuf = null, lastBite = 0;
-function playBiteSound(heavy = false) {
-  if (!data.sfx) return;
-  const now = performance.now();
-  if (now - lastBite < 90) return;
-  lastBite = now;
-  try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    if (!noiseBuf) {
-      noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.08, audioCtx.sampleRate);
-      const ch = noiseBuf.getChannelData(0);
-      for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ch.length * 0.35));
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} }
+function addLog(msg) {
+  const d = new Date().toLocaleTimeString('zh-TW', { hour12: false, hour: '2-digit', minute: '2-digit' });
+  state.logs.unshift(`[${d}] ${msg}`);
+  if (state.logs.length > 30) state.logs.pop();
+}
+function fmt(n) { return Math.floor(n).toLocaleString('en-US'); }
+function fmtDur(sec) {
+  sec = Math.max(0, Math.ceil(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  if (h > 0) return `${h}小時${m}分`;
+  if (m > 0) return `${m}分${String(s).padStart(2, '0')}秒`;
+  return `${s}秒`;
+}
+function getStorageCap() { return Math.round(6000 * Math.pow(1.6, state.b.storage - 1)); }
+function getEnergyStats() {
+  const prod = Math.round(45 * state.b.solarLeaf * Math.pow(1.12, state.b.solarLeaf));
+  const used =
+    Math.round(BUILDINGS.sugarMine.energy * state.b.sugarMine * Math.pow(1.1, state.b.sugarMine - 1)) +
+    Math.round(BUILDINGS.proteinLab.energy * state.b.proteinLab * Math.pow(1.1, state.b.proteinLab - 1)) +
+    (state.b.pheroTank > 0 ? Math.round(BUILDINGS.pheroTank.energy * state.b.pheroTank * Math.pow(1.1, state.b.pheroTank - 1)) : 0);
+  const net = prod - used;
+  const eff = used === 0 ? 1 : Math.max(0.25, Math.min(1, prod / used));
+  return { prod, used, net, eff };
+}
+function getHourlyRates() {
+  const { eff } = getEnergyStats();
+  const commBonus = 1 + state.t.comm * 0.1;
+  return {
+    s: Math.round((35 * state.b.sugarMine * Math.pow(1.16, state.b.sugarMine - 1) + 25) * eff * commBonus),
+    p: Math.round((22 * state.b.proteinLab * Math.pow(1.16, state.b.proteinLab - 1) + 12) * eff * commBonus),
+    f: Math.round((state.b.pheroTank > 0 ? 14 * state.b.pheroTank * Math.pow(1.15, state.b.pheroTank - 1) : 0) * eff * commBonus)
+  };
+}
+function getCost(def, lv) {
+  const f = Math.pow(def.mult, lv);
+  return { s: Math.round(def.baseCost.s * f), p: Math.round(def.baseCost.p * f), f: Math.round(def.baseCost.f * f) };
+}
+function canAfford(c) { return state.res.s >= c.s && state.res.p >= c.p && state.res.f >= c.f; }
+function spend(c) { state.res.s -= c.s; state.res.p -= c.p; state.res.f -= c.f; }
+function timeMult() { return Math.max(0.35, Math.pow(0.92, state.t.colony)); }
+
+function tickEconomy(now, isOfflineCheck = false) {
+  const dt = Math.max(0, (now - state.lastTs) / 1000);
+  state.lastTs = now;
+  state.ecoSec += dt * 7200;
+
+  const cap = getStorageCap();
+  const rates = getHourlyRates();
+  const gs = Math.min(cap - state.res.s, (rates.s / 3600) * dt);
+  const gp = Math.min(cap - state.res.p, (rates.p / 3600) * dt);
+  const gf = Math.min(cap - state.res.f, (rates.f / 3600) * dt);
+  state.res.s = Math.min(cap, state.res.s + Math.max(0, gs));
+  state.res.p = Math.min(cap, state.res.p + Math.max(0, gp));
+  state.res.f = Math.min(cap, state.res.f + Math.max(0, gf));
+
+  state.npcs.forEach(n => {
+    const hrs = Math.max(0, (now - n.regenTs) / 3600000);
+    if (hrs > 0.05) {
+      n.s = Math.min(4000, n.s + hrs * 120);
+      n.p = Math.min(2000, n.p + hrs * 60);
+      n.f = Math.min(800, n.f + hrs * 25);
+      n.regenTs = now;
     }
-    const t = audioCtx.currentTime;
-    const ns = audioCtx.createBufferSource(); ns.buffer = noiseBuf;
-    const flt = audioCtx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.setValueAtTime(heavy ? 1150 : 1650, t); flt.Q.value = 1.6;
-    const ng = audioCtx.createGain(); ng.gain.setValueAtTime(heavy ? 0.14 : 0.09, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
-    ns.connect(flt); flt.connect(ng); ng.connect(audioCtx.destination); ns.start(t); ns.stop(t + 0.07);
-    const osc = audioCtx.createOscillator(), og = audioCtx.createGain();
-    osc.type = 'triangle'; osc.frequency.setValueAtTime(heavy ? 170 : 230, t); osc.frequency.exponentialRampToValueAtTime(75, t + 0.055);
-    og.gain.setValueAtTime(0.07, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-    osc.connect(og); og.connect(audioCtx.destination); osc.start(t); osc.stop(t + 0.065);
-  } catch (e) {}
+  });
+
+  const events = [];
+  if (state.buildQ && now >= state.buildQ.endTs) {
+    const k = state.buildQ.key;
+    state.b[k] = state.buildQ.targetLv;
+    const msg = `建設完成：${BUILDINGS[k].name} Lv.${state.b[k]}`;
+    addLog(`<strong>${msg}</strong>`); events.push(msg);
+    state.buildQ = null; save();
+  }
+  if (state.techQ && now >= state.techQ.endTs) {
+    const k = state.techQ.key;
+    state.t[k] = state.techQ.targetLv;
+    const msg = `研發完成：${TECHS[k].name} Lv.${state.t[k]}`;
+    addLog(`<strong>${msg}</strong>`); events.push(msg);
+    state.techQ = null; save();
+  }
+  if (state.missionQ && now >= state.missionQ.endTs) {
+    const mq = state.missionQ;
+    const npc = state.npcs.find(n => n.id === mq.npcId);
+    if (npc) {
+      if (mq.mode === 'scout') {
+        state.u.scout += mq.units.scout;
+        npc.scouted = true;
+        const msg = `偵察報告 [${npc.coord}] ${npc.name}：防禦力 ${npc.def}、糖蜜 ${fmt(npc.s)}、蛋白 ${fmt(npc.p)}`;
+        addLog(`<strong>${msg}</strong>`); events.push(msg);
+      } else {
+        const atk = (mq.units.major * 18 + mq.units.worker * 4) * (1 + state.t.armor * 0.15);
+        const win = atk >= npc.def;
+        const lossRatio = win ? Math.min(0.25, npc.def / (atk * 2.5)) : 0.45;
+        const survMajor = Math.max(0, Math.round(mq.units.major * (1 - lossRatio)));
+        const survWorker = Math.max(0, Math.round(mq.units.worker * (1 - lossRatio)));
+        state.u.major += survMajor; state.u.worker += survWorker;
+        if (win) {
+          const carry = survMajor * 180 + survWorker * 140;
+          const lootS = Math.min(Math.floor(npc.s * 0.6), Math.round(carry * 0.6));
+          const lootP = Math.min(Math.floor(npc.p * 0.6), Math.round(carry * 0.3));
+          const lootF = Math.min(Math.floor(npc.f * 0.6), Math.round(carry * 0.1));
+          npc.s -= lootS; npc.p -= lootP; npc.f -= lootF;
+          state.res.s = Math.min(cap, state.res.s + lootS);
+          state.res.p = Math.min(cap, state.res.p + lootP);
+          state.res.f = Math.min(cap, state.res.f + lootF);
+          const msg = `掠奪成功 [${npc.coord}]：糖蜜 +${lootS}、蛋白 +${lootP}、費洛蒙 +${lootF}（兵損 ${mq.units.major - survMajor} 兵/${mq.units.worker - survWorker} 工）`;
+          addLog(`<strong>${msg}</strong>`); events.push(msg);
+        } else {
+          const msg = `掠奪受挫 [${npc.coord}]：敵方防禦過高，殘部撤回（兵損 ${mq.units.major - survMajor} 兵）`;
+          addLog(`<strong>${msg}</strong>`); events.push(msg);
+        }
+      }
+    }
+    state.missionQ = null; save();
+  }
+
+  if (isOfflineCheck && dt >= 120) {
+    offlineNotice = {
+      dur: fmtDur(dt),
+      s: Math.floor(Math.max(0, gs)),
+      p: Math.floor(Math.max(0, gp)),
+      f: Math.floor(Math.max(0, gf)),
+      events
+    };
+  }
 }
 
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) {} }
-function unlock(id) { if (!data.unlocked.includes(id)) { data.unlocked.push(id); save(); renderCodex(); } }
-function toggleZoom() { zoom = zoom === 1.0 ? 0.75 : 1.0; document.getElementById('zoomBtn').textContent = `視角 ${zoom.toFixed(2).replace(/\.00$/, '.0')}x`; }
-
-function getStageName() {
-  if (player.lv >= 8) return `巢群霸主 Lv.${player.lv}`;
-  if (player.lv >= 5) return `巨顎兵蟻 Lv.${player.lv}`;
-  if (player.lv >= 3) return `硬化巨山蟻 Lv.${player.lv}`;
-  return `巨山蟻 Lv.${player.lv}`;
+function startBuild(key) {
+  if (state.buildQ) return;
+  const lv = state.b[key], c = getCost(BUILDINGS[key], lv);
+  if (!canAfford(c)) return;
+  spend(c);
+  const sec = Math.round(BUILDINGS[key].baseSec * Math.pow(BUILDINGS[key].timeMult, Math.max(0, lv - 1)) * timeMult());
+  state.buildQ = { key, targetLv: lv + 1, endTs: Date.now() + sec * 1000 };
+  addLog(`開始建造：${BUILDINGS[key].name} Lv.${lv + 1}（耗時 ${fmtDur(sec)}）`);
+  save(); render();
 }
 
-function switchTab(t) {
+function startTech(key) {
+  if (state.techQ) return;
+  const lv = state.t[key], c = getCost(TECHS[key], lv);
+  if (!canAfford(c)) return;
+  spend(c);
+  const sec = Math.round(TECHS[key].baseSec * Math.pow(TECHS[key].timeMult, lv) * timeMult());
+  state.techQ = { key, targetLv: lv + 1, endTs: Date.now() + sec * 1000 };
+  addLog(`開始研發：${TECHS[key].name} Lv.${lv + 1}（耗時 ${fmtDur(sec)}）`);
+  save(); render();
+}
+
+function buildUnit(key) {
+  const c = UNITS[key].cost;
+  if (!canAfford(c)) return;
+  spend(c); state.u[key]++;
+  addLog(`培育完成：${UNITS[key].name} +1`);
+  save(); render();
+}
+
+function sendScout(npcId) {
+  if (state.missionQ || state.u.scout < 1) return;
+  const npc = state.npcs.find(n => n.id === npcId);
+  const sec = Math.max(15, Math.round(npc.distMin * 25 * Math.pow(0.9, state.t.comm)));
+  state.u.scout -= 1;
+  state.missionQ = { mode: 'scout', npcId, units: { scout: 1 }, endTs: Date.now() + sec * 1000 };
+  addLog(`派出斥候飛蟻前往 [${npc.coord}] ${npc.name}（${fmtDur(sec)}後回報）`);
+  save(); render();
+}
+
+function sendRaid(npcId) {
+  if (state.missionQ || state.u.major < 1) return;
+  const npc = state.npcs.find(n => n.id === npcId);
+  const m = Math.min(state.u.major, 3), w = Math.min(state.u.worker, 2);
+  const sec = Math.max(30, Math.round(npc.distMin * 45));
+  state.u.major -= m; state.u.worker -= w;
+  state.missionQ = { mode: 'raid', npcId, units: { major: m, worker: w }, endTs: Date.now() + sec * 1000 };
+  addLog(`派出掠奪隊（兵${m}+工${w}）前往 [${npc.coord}] ${npc.name}（${fmtDur(sec)}後返航）`);
+  save(); render();
+}
+
+function simulateHours(h) {
+  const ms = h * 3600 * 1000;
+  state.lastTs -= ms;
+  if (state.buildQ) state.buildQ.endTs -= ms;
+  if (state.techQ) state.techQ.endTs -= ms;
+  if (state.missionQ) state.missionQ.endTs -= ms;
+  tickEconomy(Date.now(), true);
+  save(); render();
+}
+
+function switchTab(tab) {
   document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
-  document.getElementById('pane-' + t).classList.add('active');
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
-  paused = (t !== 'game') || gameOver || document.getElementById('upgModal').classList.contains('show');
-  if (t === 'codex') renderCodex();
+  document.getElementById('pane-' + tab).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  render();
 }
 
-function toggleSfx() { data.sfx = !data.sfx; document.getElementById('sfxToggle').textContent = `🔊 咬合音效：${data.sfx ? '開啟' : '關閉'}`; save(); }
-
-function resetRun() {
-  player = makePlayer(); cam.x = player.x; cam.y = player.y;
-  enemies = []; orbs = []; slashes = []; shots = []; pulses = []; floats = []; trails = [];
-  wave = 1; kills = 0; spawnTimer = 0; simSec = 0; gameOver = false; paused = false;
-  document.getElementById('upgModal').classList.remove('show');
-  switchTab('game');
+function getScore() {
+  let s = 0;
+  Object.values(state.b).forEach(v => s += v * 15);
+  Object.values(state.t).forEach(v => s += v * 35);
+  s += state.u.worker * 4 + state.u.major * 12 + state.u.scout * 10;
+  return s;
 }
 
-canvas.addEventListener('pointerdown', e => { pointer.active = true; updatePtr(e); });
-canvas.addEventListener('pointermove', e => { if (pointer.active) updatePtr(e); });
-window.addEventListener('pointerup', () => { pointer.active = false; });
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { paused = true; save(); }
-  else { lastTs = performance.now(); paused = (document.querySelector('.pane.active')?.id !== 'pane-game') || gameOver || document.getElementById('upgModal').classList.contains('show'); }
-});
-function updatePtr(e) { const r = canvas.getBoundingClientRect(); pointer.sx = e.clientX - r.left; pointer.sy = e.clientY - r.top; }
-function screenToWorld(sx, sy) { return { x: cam.x + (sx - W / 2) / zoom, y: cam.y + (sy - H / 2) / zoom }; }
+function render() {
+  const now = Date.now();
+  const { net, eff } = getEnergyStats();
+  const rates = getHourlyRates();
+  const cap = getStorageCap();
 
-function spawnEnemy() {
-  if (enemies.length >= 28) return;
-  const ang = Math.random() * Math.PI * 2, dist = Math.max(W, H) * 0.65 / zoom;
-  const x = Math.max(24, Math.min(WORLD_W - 24, player.x + Math.cos(ang) * dist));
-  const y = Math.max(24, Math.min(WORLD_H - 24, player.y + Math.sin(ang) * dist));
-  const roll = Math.random();
-  let type = 'mite', hp = 24 + wave * 6, spd = 72 + wave * 3, r = 10, dmg = 7;
-  if (wave >= 2 && roll > 0.65) { type = 'scout'; hp = 18 + wave * 4; spd = 108 + wave * 4; r = 12; dmg = 9; }
-  if (wave >= 3 && roll > 0.88) { type = 'beetle'; hp = 68 + wave * 14; spd = 52 + wave * 2; r = 16; dmg = 16; }
-  enemies.push({ x, y, type, hp, spd, r, dmg, phase: Math.random() * 8, hit: 0 });
-}
+  document.getElementById('offlineBox').innerHTML = offlineNotice ? `
+    <div class="offline-banner">
+      <strong>📡 離線結算報告（離開 ${offlineNotice.dur}）</strong><br>
+      累積資源：糖蜜 +${offlineNotice.s}、蛋白 +${offlineNotice.p}、費洛蒙 +${offlineNotice.f}
+      ${offlineNotice.events.length ? '<br>' + offlineNotice.events.map(e => '• ' + e).join('<br>') : ''}
+      <div><button onclick="offlineNotice=null;render();">確認並收起</button></div>
+    </div>` : '';
 
-function openUpgrade() {
-  paused = true;
-  document.getElementById('lvSpan').textContent = player.lv;
-  const pool = [...UPGRADES].sort(() => Math.random() - 0.5).slice(0, 3);
-  document.getElementById('upgChoices').innerHTML = pool.map(u => `<button class="upg-card" onclick="pickUpgrade('${u.id}')"><strong>${u.title}</strong><span>${u.desc}</span></button>`).join('');
-  document.getElementById('upgModal').classList.add('show');
-}
+  document.getElementById('ecoClock').textContent = `生態 DAY ${Math.floor(state.ecoSec / REAL_DAY)}｜效率 ${Math.round(eff * 100)}%`;
+  document.getElementById('rSugar').textContent = fmt(state.res.s);
+  document.getElementById('rProtein').textContent = fmt(state.res.p);
+  document.getElementById('rPhero').textContent = fmt(state.res.f);
+  document.getElementById('rEnergy').textContent = net >= 0 ? `+${net}` : `${net}`;
+  document.getElementById('energyBox').classList.toggle('neg', net < 0);
 
-function pickUpgrade(id) {
-  if (id === 'jaw') player.dmg *= 1.35;
-  if (id === 'cleave') { player.cleaveRange = Math.min(118, player.cleaveRange + 14); player.cleaveArc = Math.min(1.45, player.cleaveArc + 0.22); }
-  if (id === 'acid') player.acidLv = Math.min(4, player.acidLv + 1);
-  if (id === 'orbit') player.orbits = Math.min(5, player.orbits + 1);
-  if (id === 'armor') player.armor = Math.min(0.65, player.armor + 0.18);
-  if (id === 'magnet') player.magnetR = Math.min(230, player.magnetR * 1.45);
-  if (id === 'pulse') { player.hasPulse = true; unlock('pheromone'); }
-  if (id === 'heal') { player.maxHp += 15; player.hp = Math.min(player.maxHp, player.hp + 40); unlock('trophallaxis'); }
-  if (id === 'speed') { player.spd *= 1.18; player.atkInterval = Math.max(0.28, player.atkInterval * 0.85); }
-  if (player.orbits >= 2) unlock('major');
-  playBiteSound(true);
-  document.getElementById('upgModal').classList.remove('show');
-  paused = false; updateHUD();
-}
+  document.getElementById('rateSugar').textContent = `+${rates.s}（上限 ${fmt(cap)}）`;
+  document.getElementById('rateProtein').textContent = `+${rates.p}`;
+  document.getElementById('ratePhero').textContent = `+${rates.f}`;
+  const score = getScore();
+  document.getElementById('scoreVal').textContent = score;
+  document.getElementById('colonyRank').textContent = score >= 400 ? '巨型帝國' : score >= 180 ? '成熟巢群' : '初創巢穴';
 
-function pxRect(x, y, w, h, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-}
-
-function drawPixelAnt(x, y, ang, scale, mainCol, hiCol, jawSnap = 0, flash = false) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(scale, scale);
-  const cMain = flash ? '#ffffff' : mainCol;
-  const cHi = flash ? '#ffffff' : hiCol;
-  const cEdge = '#0d0907';
-
-  // 像素陰影
-  pxRect(-14, 4, 24, 6, 'rgba(0,0,0,0.38)');
-  // 步足（像素折線）
-  for (let s of [-1, 1]) {
-    for (let i = -1; i <= 1; i++) {
-      pxRect(i * 6 - 1, s * 4, 3, s * 5, cEdge);
-      pxRect(i * 6 - 1, s * 8, 3, s * 4, cHi);
-    }
-    // 觸角
-    pxRect(9, s * 3, 5, 2, cHi);
-    pxRect(13, s * 5, 3, 2, '#ffe08a');
+  let qHtml = '';
+  if (state.buildQ) qHtml += `<div class="queue-box">🏗️ 建設中：${BUILDINGS[state.buildQ.key].name} Lv.${state.buildQ.targetLv}（剩餘 ${fmtDur((state.buildQ.endTs - now)/1000)}）</div>`;
+  if (state.techQ) qHtml += `<div class="queue-box">🧬 研發中：${TECHS[state.techQ.key].name} Lv.${state.techQ.targetLv}（剩餘 ${fmtDur((state.techQ.endTs - now)/1000)}）</div>`;
+  if (state.missionQ) {
+    const npc = state.npcs.find(n => n.id === state.missionQ.npcId);
+    qHtml += `<div class="queue-box">🛸 ${state.missionQ.mode === 'scout' ? '偵察中' : '掠奪航行中'}：[${npc?.coord}]（剩餘 ${fmtDur((state.missionQ.endTs - now)/1000)}）</div>`;
   }
-  // 大顎
-  const open = Math.round(jawSnap * 3);
-  pxRect(10, -4 - open, 6, 3, '#f7c95c');
-  pxRect(10, 2 + open, 6, 3, '#f7c95c');
-  // 頭、胸、腹（描邊＋高光）
-  pxRect(3, -5, 8, 10, cEdge); pxRect(4, -4, 6, 8, cMain); pxRect(6, -3, 3, 2, cHi);
-  pxRect(-4, -4, 7, 8, cEdge); pxRect(-3, -3, 5, 6, cHi);
-  pxRect(-15, -6, 11, 12, cEdge); pxRect(-14, -5, 9, 10, cMain); pxRect(-12, -4, 5, 3, cHi);
-  ctx.restore();
-}
+  document.getElementById('queueBanner').innerHTML = qHtml;
+  document.getElementById('logList').innerHTML = state.logs.map(l => `<div>${l}</div>`).join('');
 
-function drawPixelEnemy(e) {
-  const ang = Math.atan2(player.y - e.y, player.x - e.x);
-  const flash = e.hit > 0;
-  ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(ang);
-  if (e.type === 'beetle') {
-    pxRect(-14, 5, 28, 6, 'rgba(0,0,0,0.4)');
-    pxRect(-14, -10, 26, 20, '#140908');
-    pxRect(-12, -8, 22, 16, flash ? '#fff' : '#8a2b22');
-    pxRect(-10, -1, 18, 2, flash ? '#fff' : '#f0927d');
-    pxRect(6, -7, 8, 14, flash ? '#fff' : '#b84232');
-    pxRect(12, -5, 6, 3, '#f7c95c'); pxRect(12, 2, 6, 3, '#f7c95c');
-  } else if (e.type === 'scout') {
-    drawPixelAnt(0, 0, 0, 0.92, '#7d3f18', '#e89238', 0.3, flash);
-  } else {
-    pxRect(-9, 4, 18, 5, 'rgba(0,0,0,0.35)');
-    pxRect(-9, -8, 18, 16, '#131a0d');
-    pxRect(-7, -6, 14, 12, flash ? '#fff' : '#73a84c');
-    pxRect(-5, -4, 7, 4, flash ? '#fff' : '#b9e384');
-    pxRect(7, -3, 5, 6, flash ? '#fff' : '#e0bd63');
-  }
-  ctx.restore();
-}
+  document.getElementById('buildList').innerHTML = Object.entries(BUILDINGS).map(([k, def]) => {
+    const lv = state.b[k], c = getCost(def, lv);
+    const estSec = Math.round(def.baseSec * Math.pow(def.timeMult, Math.max(0, lv - 1)) * timeMult());
+    const disabled = !!state.buildQ || !canAfford(c);
+    return `<div class="item">
+      <div class="item-head"><span class="item-name">${def.name}</span><span class="item-lv">Lv.${lv}</span></div>
+      <div class="item-desc">${def.desc}</div>
+      <div class="item-cost">消耗：糖 ${c.s}｜蛋 ${c.p}${c.f ? `｜費 ${c.f}` : ''}｜預計 ${fmtDur(estSec)}</div>
+      <button class="btn" ${disabled ? 'disabled' : ''} onclick="startBuild('${k}')">${state.buildQ ? '佇列忙碌中' : `升級至 Lv.${lv + 1}`}</button>
+    </div>`;
+  }).join('');
 
-function renderCodex() {
-  document.getElementById('codexProg').textContent = `${data.unlocked.length} / ${CODEX.length}`;
-  document.getElementById('codexList').innerHTML = CODEX.map(c => {
-    const ok = data.unlocked.includes(c.id);
-    return `<div class="codex-item ${ok ? 'unlocked' : 'locked'}">
-      <div class="codex-head"><span>${ok ? '🐜 ' : '🔒 '}${c.title}</span><span>${ok ? '已收錄' : '未解鎖'}</span></div>
-      <div class="codex-sci">${c.sci}</div>
-      <div class="codex-desc">${ok ? c.desc : '解鎖條件：' + c.cond}</div>
+  document.getElementById('npcList').innerHTML = state.npcs.map(n => `
+    <div class="item">
+      <div class="item-head"><span class="coord-tag">[${n.coord}] ${n.name}</span><span class="item-lv">距離 ${n.distMin} 單位</span></div>
+      ${n.scouted ? `<div class="npc-scouted">情報：防禦力 ${n.def}｜糖蜜 ${fmt(n.s)}｜蛋白 ${fmt(n.p)}｜費洛蒙 ${fmt(n.f)}</div>` : `<div class="item-desc">尚未偵察，防禦與存量未知。</div>`}
+      <div class="row">
+        <button class="btn" ${state.missionQ || state.u.scout < 1 ? 'disabled' : ''} onclick="sendScout('${n.id}')">偵察（斥候 x1）</button>
+        <button class="btn warn" ${state.missionQ || state.u.major < 1 ? 'disabled' : ''} onclick="sendRaid('${n.id}')">掠奪（兵蟻出擊）</button>
+      </div>
+    </div>`).join('');
+
+  document.getElementById('unitList').innerHTML = Object.entries(UNITS).map(([k, def]) => {
+    const c = def.cost;
+    return `<div class="item">
+      <div class="item-head"><span class="item-name">${def.name}</span><span class="item-lv">數量 ${state.u[k]}</span></div>
+      <div class="item-desc">${def.desc}</div>
+      <div class="item-cost">消耗：糖 ${c.s}｜蛋 ${c.p}${c.f ? `｜費 ${c.f}` : ''}</div>
+      <button class="btn" ${canAfford(c) ? '' : 'disabled'} onclick="buildUnit('${k}')">培育 +1</button>
+    </div>`;
+  }).join('');
+
+  document.getElementById('techList').innerHTML = Object.entries(TECHS).map(([k, def]) => {
+    const lv = state.t[k], c = getCost(def, lv);
+    const estSec = Math.round(def.baseSec * Math.pow(def.timeMult, lv) * timeMult());
+    return `<div class="item">
+      <div class="item-head"><span class="item-name">${def.name}</span><span class="item-lv">Lv.${lv}</span></div>
+      <div class="item-desc">${def.desc}</div>
+      <div class="item-cost">消耗：糖 ${c.s}｜蛋 ${c.p}｜費 ${c.f}｜預計 ${fmtDur(estSec)}</div>
+      <button class="btn" ${state.techQ || !canAfford(c) ? 'disabled' : ''} onclick="startTech('${k}')">${state.techQ ? '研發佇列忙碌中' : `研發 Lv.${lv + 1}`}</button>
     </div>`;
   }).join('');
 }
 
-function updateHUD() {
-  document.getElementById('ecoClock').textContent = `大黑巨山蟻｜7200x 生態第 ${Math.floor(simSec/REAL_DAY)} 天`;
-  document.getElementById('wavePill').textContent = `波次 ${wave}`;
-  document.getElementById('killPill').textContent = `擊殺 ${kills}`;
-  document.getElementById('hpFill').style.width = `${(player.hp/player.maxHp)*100}%`;
-  document.getElementById('hpText').textContent = Math.ceil(player.hp);
-  document.getElementById('stageBadge').textContent = getStageName();
-  document.getElementById('xpFill').style.width = `${Math.min(100, (player.xp/player.nextXp)*100)}%`;
-  document.getElementById('bestWave').textContent = data.bestWave;
-  document.getElementById('totalKills').textContent = data.totalKills;
-  document.getElementById('orbitCount').textContent = player.orbits;
-  document.getElementById('dmgVal').textContent = Math.round(player.dmg);
+function exportSave() {
+  const txt = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+  navigator.clipboard?.writeText(txt);
+  addLog('已將存檔碼複製到剪貼簿。'); render();
+}
+function hardReset() {
+  if (!confirm('確定重置巢穴與所有進度？')) return;
+  state = defaultState(); offlineNotice = null; save(); render();
 }
 
-function update(dt) {
-  if (paused || gameOver) return;
-  simSec += dt * 7200;
-  wave = Math.min(99, 1 + Math.floor(simSec / (REAL_DAY * 3.5)));
-  if (wave >= 5) unlock('wave5');
-
-  if (pointer.active) {
-    const wp = screenToWorld(pointer.sx, pointer.sy);
-    const dx = wp.x - player.x, dy = wp.y - player.y, d = Math.hypot(dx, dy);
-    if (d > 8) {
-      player.x = Math.max(26, Math.min(WORLD_W - 26, player.x + (dx / d) * player.spd * dt));
-      player.y = Math.max(26, Math.min(WORLD_H - 26, player.y + (dy / d) * player.spd * dt));
-      player.angle = Math.atan2(dy, dx); player.leg += dt * 18;
-      if (trails.length < 30 && Math.random() < 0.35) trails.push({ x: player.x, y: player.y, l: 0.38 });
-    }
-  }
-  cam.x += (player.x - cam.x) * Math.min(1, dt * 8);
-  cam.y += (player.y - cam.y) * Math.min(1, dt * 8);
-
-  spawnTimer -= dt;
-  if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = Math.max(0.32, 1.1 - wave * 0.06); }
-  if (player.biteAnim > 0) player.biteAnim = Math.max(0, player.biteAnim - dt * 4.2);
-
-  player.atkCd -= dt;
-  if (player.atkCd <= 0 && enemies.length) {
-    player.atkCd = player.atkInterval;
-    let target = enemies[0], best = 1e9;
-    enemies.forEach(e => { const d = Math.hypot(e.x - player.x, e.y - player.y); if (d < best) { best = d; target = e; } });
-    const ang = Math.atan2(target.y - player.y, target.x - player.x);
-    if (!pointer.active) player.angle = ang;
-    player.biteAnim = 1;
-    slashes.push({ x: player.x, y: player.y, ang, r: player.cleaveRange * 0.65, arc: player.cleaveArc, life: 0.16 });
-    let hitAny = false;
-    enemies.forEach(e => {
-      if (Math.hypot(e.x - player.x, e.y - player.y) < player.cleaveRange) {
-        e.hp -= player.dmg; e.hit = 0.12; hitAny = true;
-        if (floats.length < 22) floats.push({ x: e.x, y: e.y, t: `-${Math.round(player.dmg)}`, c: '#ffe07d', l: 0.55 });
-      }
-    });
-    if (hitAny) playBiteSound(player.dmg >= 35);
-  }
-
-  if (player.acidLv > 0) {
-    player.acidCd -= dt;
-    if (player.acidCd <= 0 && enemies.length) {
-      player.acidCd = Math.max(0.75, 1.9 - player.acidLv * 0.25);
-      let target = enemies[0], best = 1e9;
-      enemies.forEach(e => { const d = Math.hypot(e.x - player.x, e.y - player.y); if (d < best) { best = d; target = e; } });
-      const ang = Math.atan2(target.y - player.y, target.x - player.x);
-      shots.push({ x: player.x, y: player.y, vx: Math.cos(ang) * 290, vy: Math.sin(ang) * 290, dmg: player.dmg * (0.55 + player.acidLv * 0.15), life: 1.1 });
-    }
-  }
-  for (let i = shots.length - 1; i >= 0; i--) {
-    const s = shots[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-    let hit = false;
-    for (let e of enemies) if (Math.hypot(e.x - s.x, e.y - s.y) < e.r + 7) { e.hp -= s.dmg; e.hit = 0.1; hit = true; break; }
-    if (hit || s.life <= 0) shots.splice(i, 1);
-  }
-
-  if (player.hasPulse) {
-    player.pulseCd -= dt;
-    if (player.pulseCd <= 0) {
-      player.pulseCd = 3.2; pulses.push({ x: player.x, y: player.y, r: 12, maxR: 135, life: 0.45 });
-      enemies.forEach(e => { if (Math.hypot(e.x - player.x, e.y - player.y) < 135) { e.hp -= player.dmg * 0.8; e.hit = 0.12; } });
-    }
-  }
-
-  orbitAngle += dt * 2.8;
-  const orbitPts = [];
-  for (let i = 0; i < player.orbits; i++) {
-    const a = orbitAngle + (i * Math.PI * 2) / player.orbits;
-    orbitPts.push({ x: player.x + Math.cos(a)*48, y: player.y + Math.sin(a)*48, a });
-  }
-
-  if (player.hurt > 0) player.hurt -= dt;
-  for (let i = enemies.length - 1; i >= 0; i--) {
-    const e = enemies[i]; if (e.hit > 0) e.hit -= dt;
-    const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
-    e.x += (dx / d) * e.spd * dt; e.y += (dy / d) * e.spd * dt;
-    orbitPts.forEach(o => { if (Math.hypot(e.x - o.x, e.y - o.y) < e.r + 10) e.hp -= player.dmg * 0.7 * dt * 5; });
-    if (d < e.r + 14) {
-      player.hp -= e.dmg * (1 - player.armor) * dt * 1.6; player.hurt = 0.12;
-      if (player.hp <= 0) { player.hp = 0; gameOver = true; paused = true; save(); updateHUD(); }
-    }
-    if (e.hp <= 0) {
-      kills++; data.totalKills++; data.killByType[e.type] = (data.killByType[e.type] || 0) + 1;
-      if (data.killByType.scout >= 5) unlock('scout');
-      if (data.killByType.mite >= 10) unlock('mite');
-      if (data.killByType.beetle >= 3) unlock('beetle');
-      if (orbs.length < 36) orbs.push({ x: e.x, y: e.y, v: 4 });
-      enemies.splice(i, 1);
-    }
-  }
-
-  for (let i = orbs.length - 1; i >= 0; i--) {
-    const o = orbs[i]; const dx = player.x - o.x, dy = player.y - o.y, d = Math.hypot(dx, dy) || 1;
-    if (d < player.magnetR) { o.x += (dx/d)*255*dt; o.y += (dy/d)*255*dt; }
-    if (d < 20) {
-      player.xp += o.v; data.pickupCount++; if (data.pickupCount >= 15) unlock('trophallaxis');
-      orbs.splice(i, 1);
-      if (player.xp >= player.nextXp) { player.xp -= player.nextXp; player.lv++; player.nextXp = Math.round(player.nextXp * 1.35); openUpgrade(); }
-    }
-  }
-
-  trails.forEach(t => t.l -= dt); trails = trails.filter(t => t.l > 0);
-  slashes.forEach(s => s.life -= dt); slashes = slashes.filter(s => s.life > 0);
-  pulses.forEach(p => { p.r += (p.maxR - p.r) * 8 * dt; p.life -= dt; }); pulses = pulses.filter(p => p.life > 0);
-  floats.forEach(f => { f.y -= 28*dt; f.l -= dt; }); floats = floats.filter(f => f.l > 0);
-
-  if (wave > data.bestWave) data.bestWave = wave;
-  hudTimer += dt;
-  if (hudTimer >= 0.15) { hudTimer = 0; updateHUD(); }
-}
-
-function draw() {
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#14100c'; ctx.fillRect(0, 0, W, H);
-
-  ctx.save();
-  ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-cam.x, -cam.y);
-
-  // RO 風格草土磚塊（只畫視野內）
-  const minTX = Math.max(0, Math.floor((cam.x - W / zoom) / TILE));
-  const maxTX = Math.min(tileSeeds[0].length - 1, Math.ceil((cam.x + W / zoom) / TILE));
-  const minTY = Math.max(0, Math.floor((cam.y - H / zoom) / TILE));
-  const maxTY = Math.min(tileSeeds.length - 1, Math.ceil((cam.y + H / zoom) / TILE));
-
-  for (let ty = minTY; ty <= maxTY; ty++) {
-    for (let tx = minTX; tx <= maxTX; tx++) {
-      const seed = tileSeeds[ty][tx];
-      const x = tx * TILE, y = ty * TILE;
-      pxRect(x, y, TILE, TILE, (tx + ty) % 2 === 0 ? '#231b14' : '#201812');
-      pxRect(x, y, TILE, 1, 'rgba(255,225,180,0.04)');
-      pxRect(x, y, 1, TILE, 'rgba(0,0,0,0.22)');
-      if (seed < 48) pxRect(x + (seed % 36) + 8, y + ((seed >> 3) % 36) + 8, 6, 4, '#36291c');
-      else if (seed < 72) pxRect(x + (seed % 40) + 6, y + ((seed >> 2) % 40) + 6, 4, 4, '#3a4f29');
-    }
-  }
-  ctx.strokeStyle = '#e08a2e'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, WORLD_W - 4, WORLD_H - 4);
-
-  trails.forEach(t => pxRect(t.x - 2, t.y - 2, 4, 4, `rgba(224,138,46,${t.l * 0.5})`));
-  pulses.forEach(p => { ctx.strokeStyle = `rgba(110,195,255,${p.life*1.6})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.stroke(); });
-  shots.forEach(s => pxRect(s.x - 4, s.y - 4, 8, 8, '#9be85d'));
-  orbs.forEach(o => { pxRect(o.x - 5, o.y - 5, 10, 10, '#624812'); pxRect(o.x - 3, o.y - 3, 6, 6, '#ffe07d'); });
-
-  enemies.forEach(drawPixelEnemy);
-  for (let i = 0; i < player.orbits; i++) {
-    const a = orbitAngle + (i * Math.PI * 2) / player.orbits;
-    drawPixelAnt(player.x + Math.cos(a)*48, player.y + Math.sin(a)*48, a + Math.PI/2, 0.9, '#6e261b', '#e8785b', 0.2, false);
-  }
-  const growth = Math.min(1.85, 1.25 + (player.lv - 1) * 0.08);
-  drawPixelAnt(player.x, player.y, player.angle, growth, player.lv >= 8 ? '#4a2013' : '#2c1e16', player.lv >= 5 ? '#e08a2e' : '#9c714c', player.biteAnim, player.hurt > 0);
-
-  slashes.forEach(s => {
-    ctx.strokeStyle = `rgba(255,224,125,${Math.min(1, s.life*5.5)})`; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, s.ang - s.arc, s.ang + s.arc); ctx.stroke();
-  });
-  floats.forEach(f => { ctx.fillStyle = '#0d0907'; ctx.font = 'bold 12px monospace'; ctx.fillText(f.t, f.x - 11, f.y + 1); ctx.fillStyle = f.c; ctx.fillText(f.t, f.x - 12, f.y); });
-  ctx.restore();
-
-  if (gameOver) {
-    ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#ffe07d'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('群落防線失守', W/2, H/2 - 26);
-    ctx.fillStyle = '#f3e8d8'; ctx.font = '14px sans-serif';
-    ctx.fillText(`撐過波次 ${wave}｜擊殺 ${kills}`, W/2, H/2 + 4);
-    ctx.fillStyle = '#e08a2e'; ctx.fillText('切到「紀錄」分頁可重新開始', W/2, H/2 + 34);
-    ctx.textAlign = 'left';
-  }
-}
-
-function loop(ts) {
-  try {
-    const dt = Math.min(0.05, Math.max(0, (ts - (lastTs || ts)) / 1000));
-    lastTs = ts; update(dt); draw();
-  } catch (e) { paused = true; }
-  requestAnimationFrame(loop);
-}
-renderCodex(); updateHUD(); requestAnimationFrame(loop);
+tickEconomy(Date.now(), true);
+render();
+setInterval(() => { tickEconomy(Date.now(), false); render(); }, 1000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else { tickEconomy(Date.now(), true); render(); } });
 </script>
 </body>
 </html>
